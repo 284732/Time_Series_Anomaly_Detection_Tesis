@@ -699,6 +699,18 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   l'architettura selezionata in F9 del loro AE e restano fuori dagli esperimenti di tuning (D-41). Nell'esperimento
   60/20/20 con le configurazioni selezionate (passo 5 di F9) i loro fit sono nuovi se l'architettura selezionata non è
   quella dello slot 1, già presente in V1 di F8.
+- **Nota (2026-11-30, F9 passo 4, il testo sopra resta invariato; utente): AE non addestrati in `selected.yaml`,
+  fissata prima di qualunque metrica di tuning.**
+  - **Regola:** `configs/tuning/selected.yaml` ha un blocco `derived` per `conv_autoencoder_untrained` e
+    `lstm_autoencoder_untrained`: architettura (`channels` / `hidden_dim`, `latent_dim`) e scoring (`window_time_agg`,
+    `sensor_agg`, `normalizer`) dell'AE addestrato selezionato, `score_batch_size` = `training.batch_size`. Non sono
+    selezionati: nessuna metrica degli AE non addestrati entra nella selezione (non compaiono negli esperimenti di
+    tuning).
+  - **Motivazione:** «l'unica differenza è l'addestramento» (punto «stessa configurazione» sopra): il confronto appaiato
+    addestrato − non addestrato richiede stessa architettura, stesso preprocessing **e stesso scoring**.
+  - **Realizzazione:** `src/tuning/selection.py::derived_untrained` (test `tests/test_f9_selection.py`, che valida i
+    `params` con lo schema).
+  - **Documenti:** piano F9 (passo 4); nota del 2026-11-30 su D-41.
 
 ### D-71 · Perimetro dei modelli DL — APPROVATA · 2026-11-16
 - **Testo della voce APERTA (storico, invariato):**
@@ -1172,6 +1184,42 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     e LSTM-AE, 75,5 per il modello di previsione). Se tutti i fit addestrati arrivassero al tetto di 100 epoche, la
     stima sarebbe di circa 11 h (10,9 h, calcolata da `estimate.json` e `fits.csv`), comunque sotto 40 h: K = 8 non
     dipende da questa ipotesi.
+- **Nota (2026-11-30, F9 passo 4; utente, su revisione di Claude Project): regole della selezione, fissate e committate
+  prima di qualunque metrica di tuning** (nessuna analisi di tuning lanciata, nessuna tabella letta). Realizzazione:
+  `src/tuning/selection.py`, `scripts/f9_select.py`, `tests/test_f9_selection.py`.
+  - **Fatti dei fit (sola lettura di `meta.json`, `fit_summary.csv`, `run.log`, registro; nessuna metrica):**
+    - 504 fit nuovi (slot 2–8, 72 per slot) su `de0a1d1` con albero pulito, firma d'ambiente identica a quella dei fit
+      di V1, device `cpu`, tutti `complete`; nessuna riga WARNING o ERROR nei `run.log`; registro righe 32–45, nessuna
+      riga dopo la 45 (2026-11-30);
+    - i fit di V1 riusati dallo slot 1 (commit `91ceeb8`) sono equivalenti a quelli che `de0a1d1` produrrebbe:
+      `git diff 91ceeb8..de0a1d1` non tocca modelli, trainer, caricamento dei dati, segmenti, finestre, scaler,
+      `fit_plan`, `residual_cache`, `store` né il lock; in `src/pipeline/fit.py` cambia solo il rifiuto delle macchine
+      eval (con la chiave `created_by.allow_eval_machines` solo con il flag), in `configs/base.yaml` solo un commento;
+    - fit al tetto (criterio di D-39): 60 su 378 addestrati (`conv_autoencoder` 4/126, `lstm_autoencoder` 11/126,
+      `lstm_forecaster` 45/126, di cui 15/18 e 14/18 negli slot 2 e 3, `hidden_dim` 8 e 16); `best_epoch` nulli 0.
+  - **Criterio e righe:** quelli della decisione sopra. Le righe attese per fit `complete` sono (scenario `primary`,
+    `ts_agg` `last`) × combinazioni di scoring del piano (14; 7 per il modello di previsione; 1 per `rolling_zscore`).
+    Una riga attesa mancante, duplicata o in più è un **errore**, mai un NaN né uno scarto; le assenze per costruzione
+    del modello di previsione (`window_time_agg = mean`) devono coincidere con `absent_rows` di `analysis.json`.
+  - **Modelli deterministici** (`pca`, `pca_pointwise`, `rolling_zscore`, `input_norm`; D-09): un solo fit per
+    macchina; la «media sui seed per macchina» è il valore dell'unico fit e la regola dei NaN vale per la coppia
+    **macchina-fit**. Più di un fit per macchina è un errore.
+  - **Calcolo:** float64 in ordine canonico (macchine e seed ordinati), senza saltare i NaN; parità esatta dello
+    spareggio = uguaglianza dei float, nessuna tolleranza.
+  - **Controlli sugli ingressi:** esperimenti uguali all'uscita del generatore; una sola analisi completa per slot con il
+    `plan_sha256` di `configs/analysis/tuning.yaml`; i controlli 2–7 dello stadio di statistica
+    (`src/stats/inputs.py::_load_one`, riusato senza modifiche a `src/stats/`); riga `completed` del registro per il run
+    di analisi; `run.json` senza `allow_eval_machines`; analisi tutte sullo stesso commit, con albero pulito; albero
+    pulito anche alla selezione.
+  - **Regola più severa di D-73 P6:** una riga di registro mancante per il run di analisi, che per lo stadio di
+    statistica è un avviso, nella selezione di F9 è un **errore**: il `config_sha256` di ogni analisi di tuning deve
+    essere riscontrato.
+  - **AE non addestrati:** blocco `derived` di `selected.yaml` (nota del 2026-11-30 su D-69).
+  - **Report** (`reports_local/f9_selection/`): per famiglia, se la configurazione selezionata ha fit al tetto (criterio
+    di D-39); budget effettivo della PCA e della PCA puntuale tra le dichiarazioni, se ci sono slot con k effettivo
+    (`fits.n_components`) identico su tutte le macchine (stesso modello).
+  - **Ordine:** commit di regole e codice; poi gli 8 `analyze` lanciati dall'utente su quel commit (albero pulito,
+    risparmio energetico disattivato); poi `scripts/f9_select.py` e un commit separato con `configs/tuning/selected.yaml`.
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-06, D-08, D-09, D-11, D-20, D-38, D-39, D-42, D-43, D-44, D-51, D-57, D-69, D-74.
 - **Documenti:** piano F9 (nota del 2026-11-26); `configs/tuning/grid.yaml` (passo 2 di F9).

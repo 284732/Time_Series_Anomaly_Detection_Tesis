@@ -1241,6 +1241,20 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **8 — costo e disco di F11** con le configurazioni selezionate e per ogni livello di scaler di RQ1b (D-42 aperta):
       dalle lunghezze di train e test delle 22 macchine di valutazione (sola lettura delle lunghezze, nessuna label;
       dichiarato), dai tempi per epoca e dalle epoche dei fit di F9.
+      - **Nota (2026-11-30, utente, approvata con il piano del passo 4): fonte dei tempi.**
+        - **Stima principale:** mediana dei secondi per epoca (`timings.fit_seconds` / `fit_info.stopped_epoch`) dei
+          fit di F9 del punto selezionato (18 fit: 6 macchine × 3 seed); per lo slot 1, i fit di V1 di F8.
+        - **Limite inferiore:** stima con i soli secondi per epoca del pilota (passo 3).
+        - **Epoche:** `stopped_epoch` dei fit di F9 del punto selezionato (non dipendono dalla velocità).
+        - Nessuna regola di esclusione dei fit lenti: la mediana basta.
+        - **Motivo:** il rallentamento per risparmio energetico a schermo spento è concentrato in 3 fit
+          (`lstm_autoencoder`, machine-3-11, seed 42/43/44 dello slot 2: 9,15 h, 7,22 h e 2,18 h di fit, con epoche
+          normali; `run.log` dello slot 2, righe 108, 110, 112; `fit_summary.csv`, righe 55–57), che da soli fanno
+          18,56 h sulle 29,68 h a muro degli slot 2–8. Negli altri fit i secondi per epoca sono sistematicamente più
+          alti di quelli del pilota (rapporto mediano per slot 1,35–1,78): stimare F11 con il solo pilota la
+          sottostimerebbe, per questo il pilota resta solo il limite inferiore. Sostituisce la proposta di usare i
+          tempi di V1 e del pilota (non registrata). Misura: script di sola lettura sui `meta.json` (nessuna metrica).
+        - **Esecuzione di F11:** con il risparmio energetico disattivato.
   - **Esecuzione:** fit sequenziali (il lock dello store è esclusivo per tutta la durata di `fit` e `analyze`:
     `src/pipeline/fit.py:372`, `src/pipeline/analyze.py:397`); i run li lancia l'utente.
   - **Dai «Passati a F9» di F8:** `contrasts.csv` invariato (F9 non riusa `scripts/protocol_switch_report.py`); test
