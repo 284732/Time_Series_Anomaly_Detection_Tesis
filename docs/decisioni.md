@@ -1163,6 +1163,13 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - training e finestre non tarati (sopra);
   - D-42, D-43 e D-44 (F10) si decideranno dopo aver visto le prestazioni per modello sulle dev nel report di selezione
     di F9: inevitabile (note del 2026-11-26 su quelle voci).
+  - *(aggiunte del 2026-11-30, fatti della selezione di F9, nota «Fatto» sotto)*
+    - scarti tra la prima e la seconda combinazione tra 0,001 e 0,005 di `ap_norm` (`input_norm` 6,5·10⁻⁶): scelta
+      debolmente determinata sulle dev;
+    - selezioni al bordo della griglia: `pca` `n_components` 0,99 (massimo), `lstm_autoencoder` `hidden_dim` 64 /
+      `latent_dim` 4 (angolo), `rolling_zscore` `top_k` 10 / `eps` 0,1 (angolo); griglia non estesa, per non rompere
+      il budget pari fissato prima (D-41);
+    - modello di previsione selezionato con 4 fit su 18 al tetto (criterio di D-39, nessuna esclusione).
 - **Superato:** il vincolo `n_components` intero ≤ N − 1 (note del 2026-11-24 sopra e su D-57) non si applica, perché
   la griglia della PCA usa solo float (D-57).
 - **Fuori da F9 (da dichiarare):** PCA su fit+es (D-06) ed epoche fisse; il piano F9 li prevedeva, non si eseguono.
@@ -1220,6 +1227,41 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     (`fits.n_components`) identico su tutte le macchine (stesso modello).
   - **Ordine:** commit di regole e codice; poi gli 8 `analyze` lanciati dall'utente su quel commit (albero pulito,
     risparmio energetico disattivato); poi `scripts/f9_select.py` e un commit separato con `configs/tuning/selected.yaml`.
+- **Nota (2026-11-30, F9 passo 4): Fatto, selezione delle configurazioni.** Solo fatti; uscite in
+  `configs/tuning/selected.yaml` e nel report `reports_local/f9_selection/` (escluso da git).
+  - **Analisi usate:** codice e regole al commit `ca89fc8`; 8 `analyze` lanciati dall'utente su `ca89fc8` con albero
+    pulito, senza `--allow-eval-machines`, piano `configs/analysis/tuning.yaml` (`plan_sha256` `637e9fcb96b9…`); righe
+    46–61 del registro (8 `started`, 8 `completed`, `dirty` falso), nessuna riga WARNING o ERROR nei `run.log`.
+    `analysis_id`: slot 1 `b7a4c597072e`, 2 `8f283b915e63`, 3 `b87a3bd53b36`, 4 `a1d7fb8d31f9`, 5 `562828787118`,
+    6 `681a1ce9221d`, 7 `7a13f6fff917`, 8 `add3edf4bdd8`. Fit falliti 0, righe NaN 0.
+  - **Configurazioni selezionate** (scoring = `window_time_agg` / `sensor_agg` / `normalizer`; criterio = media di
+    `ap_norm`): in tutte le famiglie decide il criterio, **nessuno spareggio applicato** (nessuna parità esatta).
+
+    | famiglia | slot | iperparametri | scoring | criterio | seconda combinazione | scarto |
+    |---|---|---|---|---|---|---|
+    | `pca` | 6 | `n_components` 0,99, `random_state` 42 | last/top5/std | 0,5198 | slot 6, last/mean/std | 0,0030 |
+    | `pca_pointwise` | 7 | `n_components` 0,6 | last/mean/std | 0,5018 | slot 7, last/top5/std | 0,0020 |
+    | `conv_autoencoder` | 2 | `channels` [16, 32], `latent_dim` 8 | last/max/robust | 0,5274 | slot 7, last/max/robust | 0,0046 |
+    | `lstm_autoencoder` | 8 | `hidden_dim` 64, `latent_dim` 4 | last/top5/robust | 0,5188 | slot 6, last/max/robust | 0,0050 |
+    | `lstm_forecaster` | 5 | `hidden_dim` 48 | last/top5/robust | 0,5227 | slot 6, last/top5/robust | 0,0011 |
+    | `rolling_zscore` | 6 | `top_k` 10, `eps` 0,1 | native | 0,1348 | slot 4, native | 0,0054 |
+    | `input_norm` | 1 | — | last/max/robust | 0,47545 | slot 1, last/top5/std | 6,5·10⁻⁶ |
+  - **Blocco `derived` (D-69, nota del 2026-11-30):** `conv_autoencoder_untrained` [16, 32] / 8, last/max/robust;
+    `lstm_autoencoder_untrained` 64 / 4, last/top5/robust; `score_batch_size` 64. **Conseguenza per il passo 5:** i fit
+    dei due AE non addestrati sono nuovi (architetture degli slot 2 e 8, non quella dello slot 1 di V1).
+  - **Fit al tetto** (criterio di D-39): configurazioni selezionate `conv_autoencoder` 1/18 (machine-1-7 seed 42),
+    `lstm_autoencoder` 0/18, `lstm_forecaster` 4/18 (machine-1-1 s42, machine-1-7 s42, machine-2-6 s44, machine-3-8
+    s42); totali sugli 8 slot (slot 1 = fit di V1): `conv_autoencoder` 4/144, `lstm_autoencoder` 11/144,
+    `lstm_forecaster` 49/144. Nessuna esclusione.
+  - **Budget effettivo della PCA:** 8/8 per `pca` e per `pca_pointwise` (nessuno slot con k effettivo identico su tutte
+    le macchine).
+  - **Combinazioni non selezionabili:** 0. Assenze per costruzione del modello di previsione: 7 combinazioni per slot
+    (`window_time_agg = mean`, D-74), coincidenti con `absent_rows`.
+  - **Verifica di `--check`:** prima del commit `--check` si ferma (codice 2) perché il controllo di albero pulito
+    vede `selected.yaml` non tracciato; il controllo resta invariato (nessuna modifica del codice dopo le metriche).
+    Verificato allora con il solo controllo git neutralizzato (script di scratchpad `check_no_git.py`, che ammette come
+    unica modifica `?? configs/tuning/selected.yaml`): «identico dal ricalcolo», codice 0. Il `--check` vero si
+    esegue dopo il commit.
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-06, D-08, D-09, D-11, D-20, D-38, D-39, D-42, D-43, D-44, D-51, D-57, D-69, D-74.
 - **Documenti:** piano F9 (nota del 2026-11-26); `configs/tuning/grid.yaml` (passo 2 di F9).

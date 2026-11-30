@@ -1,0 +1,63 @@
+# GENERATO da scripts/f9_select.py (F9 passo 4, D-41): non modificare a mano.
+# Configurazioni globali per famiglia selezionate sulle 6 macchine dev (esperimento esplorativo). Nessun valore
+# di metrica: criterio, valori e dichiarazioni nel report (reports_local/f9_selection/, escluso da git).
+# derived: AE non addestrati (D-69), architettura e scoring dell'AE selezionato, non selezionati.
+provenance:
+  analyses_commit: ca89fc8ebe72d8d368bee57163972c6941c5b958
+  grid_sha256: 576d9f1c144f6b67b5de71e94b74ad410797a315ae2d40031009afd4b7d2b6c5
+  plan_sha256: 637e9fcb96b92fef763bf7036331f2208748149a331f51d60e975ab3f946d51e
+  analyses:
+    1: {experiment: tuning_slot_1, analysis_id: b7a4c597072e, config_sha256: 2cae9b5261902f2d4189387ec38bb4545dbd6fd4a2ad6f2c4a28bed7a64a9fb3}
+    2: {experiment: tuning_slot_2, analysis_id: 8f283b915e63, config_sha256: 748a38eaef7e57b8efcd8bb14e5c2166947d5e013e0f9f52e308d8da854ff362}
+    3: {experiment: tuning_slot_3, analysis_id: b87a3bd53b36, config_sha256: 4763700102fa5846f143f977cf621544c7d56223e5737c6cc9eb5f4051cc5fa2}
+    4: {experiment: tuning_slot_4, analysis_id: a1d7fb8d31f9, config_sha256: 935cd895d3a66d5afcb0bfe653bd2eae660731094d4d3e68fa88bb695b63eb1c}
+    5: {experiment: tuning_slot_5, analysis_id: '562828787118', config_sha256: e8d627eac6f27877b401e5d826241773dd0a93a089479dddbb70436ca8c03de7}
+    6: {experiment: tuning_slot_6, analysis_id: 681a1ce9221d, config_sha256: a08afedfc66c47f57e0e9ec544d6340f215f0c78e5fe27eeab44cb7fc6c27532}
+    7: {experiment: tuning_slot_7, analysis_id: 7a13f6fff917, config_sha256: 1b6a87850a3ece3c7ca616aa3a49978a56a95324498f1ae0d3c39ec73cdcc09d}
+    8: {experiment: tuning_slot_8, analysis_id: add3edf4bdd8, config_sha256: 3e702070c39a2ef9a268eb5c69d6f23a0999242b47c870645b25f1a3d2ccd98f}
+criterion: {table: free, metric: ap_norm, diagnostic: false, scenario: primary, ts_agg: last}
+selected:
+  pca:
+    slot: 6
+    params: {n_components: 0.99, random_state: 42}
+    scoring: {window_time_agg: last, sensor_agg: top5, normalizer: std}
+  pca_pointwise:
+    slot: 7
+    params: {n_components: 0.6}
+    scoring: {window_time_agg: last, sensor_agg: mean, normalizer: std}
+  conv_autoencoder:
+    slot: 2
+    params:
+      channels: [16, 32]
+      latent_dim: 8
+    scoring: {window_time_agg: last, sensor_agg: max, normalizer: robust}
+  lstm_autoencoder:
+    slot: 8
+    params: {hidden_dim: 64, latent_dim: 4}
+    scoring: {window_time_agg: last, sensor_agg: top5, normalizer: robust}
+  lstm_forecaster:
+    slot: 5
+    params: {hidden_dim: 48}
+    scoring: {window_time_agg: last, sensor_agg: top5, normalizer: robust}
+  rolling_zscore:
+    slot: 6
+    params: {top_k: 10, eps: 0.1}
+    scoring: {window_time_agg: none, sensor_agg: native, normalizer: none}
+  input_norm:
+    slot: 1
+    params: {}
+    scoring: {window_time_agg: last, sensor_agg: max, normalizer: robust}
+derived:
+  conv_autoencoder_untrained:
+    from: conv_autoencoder
+    slot: 2
+    params:
+      channels: [16, 32]
+      latent_dim: 8
+      score_batch_size: 64
+    scoring: {window_time_agg: last, sensor_agg: max, normalizer: robust}
+  lstm_autoencoder_untrained:
+    from: lstm_autoencoder
+    slot: 8
+    params: {hidden_dim: 64, latent_dim: 4, score_batch_size: 64}
+    scoring: {window_time_agg: last, sensor_agg: top5, normalizer: robust}

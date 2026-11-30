@@ -1226,6 +1226,14 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       `window_time_agg` × 7 coppie); modulo e script di selezione tra i K esperimenti con test (criterio, spareggio,
       fit falliti e NaN, righe assenti contro NaN, fit mancanti da riprendere, k effettivo della PCA, fit al tetto);
       uscita `configs/tuning/selected.yaml` più il report in `reports_local/f9_selection/` e una nota nel registro;
+      - **Fatto (2026-11-30, note «regole» e «Fatto» su D-41, nota su D-69):** regole, modulo
+        (`src/tuning/selection.py`), script (`scripts/f9_select.py`) e test committati in `ca89fc8` prima di qualunque
+        metrica; 8 `analyze` su `ca89fc8` (registro righe 46–61, fit falliti 0, NaN 0); selezione in
+        `configs/tuning/selected.yaml` (commit separato). Selezionati: `pca` slot 6, `pca_pointwise` slot 7,
+        `conv_autoencoder` slot 2, `lstm_autoencoder` slot 8, `lstm_forecaster` slot 5, `rolling_zscore` slot 6,
+        `input_norm` (solo scoring); nessuno spareggio applicato; blocco `derived` per gli AE non addestrati (fit nuovi
+        al passo 5). Fit al tetto delle selezionate: 1/18, 0/18, 4/18 (Conv-AE, LSTM-AE, previsione); budget effettivo
+        della PCA 8/8; 0 combinazioni non selezionabili. Report in `reports_local/f9_selection/`;
     - **5 — variante di D-46:** esperimento 60/20/20 con le configurazioni selezionate (0 fit nuovi per le famiglie
       tarate e per `input_norm`; gli AE non addestrati con l'architettura selezionata sono nuovi se l'architettura non
       è quella dello slot 1) ed esperimento 70/15/15 con le stesse configurazioni; `f9_split_compare.py` verifica prima
