@@ -1282,6 +1282,73 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-05, D-41, D-65.
 - **Documenti:** piano F9 (nota del 2026-11-26, passo 5).
+- **Nota (2026-11-30, F9 passo 5; utente, piano approvato con modifiche): regole del confronto, fissate prima di
+  qualunque fit o analisi dello split** (il testo sopra resta invariato). Realizzazione: `src/tuning/split_variant.py`,
+  `scripts/make_split_experiments.py`, `src/tuning/split_compare.py`, `scripts/f9_split_compare.py`; test
+  `tests/test_f9_split_experiments.py`, `tests/test_f9_split_compare.py`.
+  - **Esperimenti:** generati da `configs/tuning/selected.yaml` (verificato contro griglia e piano):
+    `configs/experiments/tuning/split_60_20_20.yaml` (`f9_split_60_20_20`) e `split_70_15_15.yaml`
+    (`f9_split_70_15_15`); unica differenza nome e frazioni; 9 modelli (7 selezionati, 2 AE non addestrati del blocco
+    `derived`, D-69) nell'ordine di V1 di F8; seed 42, 43, 44; 6 macchine dev.
+  - **Hash di `grid.yaml`:** `provenance.grid_sha256` di `selected.yaml` si confronta con due hash ammessi, quello dei
+    byte grezzi e quello del testo con fine riga LF (`split_variant.grid_sha256s`). Motivo: `scripts/f9_select.py` lo
+    calcola sui byte grezzi, quindi con un checkout CRLF (`core.autocrlf`) lo stesso file darebbe un hash diverso e
+    un falso errore; accettare solo l'hash LF avrebbe il difetto opposto. Lo sha256 di `selected.yaml` scritto
+    nell'intestazione delle config generate è quello del testo LF.
+  - **Solo macchine dev (D-08):** `scripts/f9_split_compare.py` rifiuta le config degli split con macchine non dev
+    (codice 2) prima di leggere dati, label, store o tabelle, dalle sole config e da `configs/dev_machines.yaml`.
+  - **Piano di analisi:** `configs/analysis/tuning.yaml` riusato senza modifiche (stesso `plan_sha256` della selezione);
+    lo script legge per ogni modello la sola combinazione di scoring selezionata o derivata. Variante 70/15/15 con la
+    configurazione dello slot 1: non si fa (decisione dell'utente).
+  - **Fit (fatto verificato con i `fit_key`, test):** 60/20/20 114 fit, di cui 78 già nello store (stessi `fit_key`
+    degli slot selezionati e di V1 per `input_norm`) e 36 nuovi (i due AE non addestrati); 70/15/15 114 fit, tutti
+    nuovi. `status` atteso prima dei fit: 60/20/20 78 `complete` e 36 `missing`; 70/15/15 114 `missing` (un solo
+    `complete` = stop: `fit_key` inatteso).
+  - **Stima (ipotesi di pianificazione, regola del passo 8 adattata al 70/15/15):** secondi per epoca = mediana del punto
+    selezionato × 7/6 (finestre di fit 70 contro 60; prudente, ignora es da 20 a 15); epoche = mediana di
+    `stopped_epoch` del punto selezionato nel 60/20/20; `residual_seconds` non scalati; deterministici `fit_seconds` ×
+    7/6 più `residual_seconds`; AE non addestrati `fit_seconds` dei non addestrati di V1 più `residual_seconds` dell'AE
+    selezionato (stessa architettura). Risultato (tempo a muro): 70/15/15 **1,99 h** (limite inferiore con i secondi
+    per epoca del pilota 1,15 h; tutti i fit al tetto di 100 epoche 3,31 h); 60/20/20 0,07 h. `analyze`: 22–26 s per
+    ciascuna analisi di tuning (registro, righe 46–61), quindi trascurabile. Disco: circa 1,4 GB (70/15/15) più 0,4 GB
+    (60/20/20), dalla mediana delle cartelle dei fit del punto selezionato. Fatto: per `lstm_forecaster` il rapporto tra
+    secondi per epoca dei fit veri e del pilota è 2,7, fuori dall'intervallo 1,35–1,78 della nota del passo 8. Fonte:
+    sola lettura di `timings`, `stopped_epoch` e dimensioni dei `meta.json` e delle cartelle dei fit (nessuna metrica).
+  - **Controlli preliminari (errore se uno fallisce, nessun confronto):** (1) config uguali ai generatori; una sola
+    analisi completa per esperimento con il piano della selezione; controlli 2–7 dello stadio di statistica con gli
+    avvisi come errori; registro, `run.json` senza `allow_eval_machines`, commit noto e albero pulito, stesso commit per
+    i due split; analisi degli slot = quelle di `selected.yaml`; (2) `fit_payload` uguali salvo `split`; (3) righe `free`
+    delle famiglie selezionate nel 60/20/20 identiche bit a bit a quelle dello slot selezionato; (4) punti di
+    valutazione ed eventi, sotto.
+  - **Punti di valutazione ed eventi (controllo 4).** Fatto: in F8 si confrontavano solo `n_eval_points` e `n_events`
+    per riga, con il numero di differenze riportato (atteso 0) e senza fermarsi
+    (`scripts/protocol_switch_report.py::_deltas`). Ora, per macchina, le posizioni si ricalcolano da dati, label e
+    config con le funzioni della pipeline (`segment_bounds`, `windows.eval_mask`, `protocol._segments`,
+    `analysis_grid._measure`) e devono coincidere tra i due split: confini del test, maschera di ogni scenario (array
+    identici), confini degli eventi nella regione valutata, posizioni del contesto del test (ultimi W − 1 punti del
+    train, D-32), `data_version` e versione delle label. Poi il legame con analisi e fit: `n_eval_points`, `n_events` e
+    `prevalence` di ogni riga `free` uguali ai ricalcolati; nei `meta.json` confini del test, `n_train`, fine di cal e
+    lunghezze dei residui del test e del contesto. **Limite (da dichiarare):** le tabelle non salvano le posizioni;
+    il legame con ciò che `analyze` ha usato passa da conteggi e prevalenza per riga e dai segmenti dei `meta.json`.
+  - **Lettura (fissata ora):** righe `free`, `diagnostic` falso, scenario `primary`, `ts_agg` `last`, combinazione
+    selezionata; `ap_norm` primaria, `roc_auc` e `ap` secondarie; **VUS-PR assente dalla tabella `free`** (da
+    dichiarare). Valore per macchina = media sui seed senza saltare i NaN (fit `failed` = NaN, mai imputato); Δ =
+    70/15/15 − 60/20/20. Per modello: media sulle 6 macchine nei due split (criterio di D-41) e loro differenza;
+    mediana, minimo e massimo dei Δ; macchine con Δ > 0 / < 0 / = 0. Solo per gli addestrati: mediana di |Δ| accanto
+    alla mediana della deviazione standard tra seed (ddof = 1) in ciascuno split, senza soglie né giudizi. Δ(DL − PCA):
+    `pca` a finestre (D-37) contro le 3 famiglie addestrate, per macchina e media sulle macchine nei due split; segno e
+    «attraversa δ» (valori nei due split da parti opposte, strette, di +δ o −δ; δ = 0,05, D-30) come fatti descrittivi,
+    senza linguaggio di equivalenza o superiorità. Addestrato − non addestrato appaiato per macchina e seed. Diagnostica:
+    fit falliti, al tetto (D-39), epoche, finestre di fit, es e cal.
+  - **Dichiarazioni:** confronto descrittivo, nessun IC né test; effetti confusi (dati di fit, es e cal cambiano
+    insieme; scaler su un fit più lungo); ottimismo della selezione sul 60/20/20 (il Δ delle famiglie selezionate tende
+    a essere negativo anche senza un effetto dello split); **controllo parziale**: gli AE non addestrati e `input_norm`
+    non hanno pesi appresi, ma architettura e scoring (o il solo scoring) vengono dalla selezione (`derived`), quindi il
+    loro Δ isola soprattutto l'effetto di scaler (fit) e normalizer (cal); nello scenario `primary` il contesto del test
+    non entra (D-20, D-32).
+  - **Ordine:** codice, test e config generate (5a, nessuna metrica) → revisione e commit → `status`, `fit` e `analyze`
+    dei due esperimenti lanciati dall'utente sul commit, albero pulito, risparmio energetico disattivato → script di
+    confronto e nota «Fatto» qui (5c).
 
 ### D-57 · PCA a finestre con `n_components` intero: determinismo — APPROVATA · 2026-11-26
 - **Testo della voce APERTA (aperta il 2026-11-10; storico, invariato):**

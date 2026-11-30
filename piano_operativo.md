@@ -1239,6 +1239,12 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       è quella dello slot 1) ed esperimento 70/15/15 con le stesse configurazioni; `f9_split_compare.py` verifica prima
       che punti di valutazione ed eventi del test coincidano tra i due split (errore altrimenti), poi il confronto
       descrittivo;
+      - **Piano approvato (2026-11-30, nota su D-46):** config generate da `selected.yaml`
+        (`scripts/make_split_experiments.py`: `split_60_20_20.yaml`, `split_70_15_15.yaml`); piano
+        `configs/analysis/tuning.yaml` riusato; 36 fit nuovi nel 60/20/20 (AE non addestrati) e 114 nel 70/15/15, stima
+        di circa 2,1 h a muro (ipotesi di pianificazione: regola del passo 8 con fattore 7/6) e circa 1,8 GB; posizioni
+        di test, maschere, eventi e contesto ricalcolate da dati e config, con il limite dichiarato; lettura fissata
+        prima dei run; nessuna variante con la configurazione dello slot 1;
     - **6 — durata di `analyze` con soglie mobili** (`roll_quantile`, `roll_robust_z`) sui fit di V1 di F8, una tantum:
       due piani (con e senza soglie mobili), livelli provvisori solo per la misura (non anticipano D-42), letti solo i
       tempi; serve a dimensionare F10 e F11 e alla scelta della nota del 2026-11-16 sopra;

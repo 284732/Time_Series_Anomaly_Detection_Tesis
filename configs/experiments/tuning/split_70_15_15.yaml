@@ -1,0 +1,51 @@
+# GENERATO da scripts/make_split_experiments.py (F9 passo 5, D-46): non modificare a mano, si rigenera.
+# Fonti: configs/tuning/selected.yaml (passo 4); configs/base.yaml (protocollo canonico, valori scritti per
+# esteso: nulla si eredita, stile D-77); configs/dev_machines.yaml (6 macchine dev, D-08, D-51).
+# sha256 di selected.yaml (testo LF): 8dbd99d5e001283800c6109710a6901a0756ca28e0ddb0f2b4f8f80edf2b1160
+# Lo lancia l'utente (CLAUDE.md §4).
+# Split fit/es/cal 70/15/15: variante esplorativa di D-46 (D-05 invariata). Tutti i fit sono nuovi
+# (le frazioni entrano nel fit_key).
+# Confronto descrittivo: scripts/f9_split_compare.py. Unica differenza tra i due file: nome e frazioni.
+# Modelli (slot della selezione; scoring letto dal confronto):
+#   pca: slot 6; n_components=0.99, random_state=42; scoring last/top5/std
+#   pca_pointwise: slot 7; n_components=0.6; scoring last/mean/std
+#   conv_autoencoder: slot 2; channels=[16, 32], latent_dim=8; scoring last/max/robust
+#   conv_autoencoder_untrained: da conv_autoencoder (D-69, non selezionato); channels=[16, 32], latent_dim=8, score_batch_size=64; scoring last/max/robust
+#   lstm_autoencoder: slot 8; hidden_dim=64, latent_dim=4; scoring last/top5/robust
+#   lstm_autoencoder_untrained: da lstm_autoencoder (D-69, non selezionato); hidden_dim=64, latent_dim=4, score_batch_size=64; scoring last/top5/robust
+#   lstm_forecaster: slot 5; hidden_dim=48; scoring last/top5/robust
+#   rolling_zscore: slot 6; top_k=10, eps=0.1; scoring none/native/none
+#   input_norm: slot 1; -; scoring last/max/robust
+experiment:
+  name: f9_split_70_15_15
+  kind: exploratory
+  seeds: [42, 43, 44]
+paths: {store_root: store}
+device: cpu
+data:
+  dataset: smd
+  data_dir: dataset
+  machines: [machine-1-1, machine-1-7, machine-2-6, machine-2-8, machine-3-11, machine-3-8]
+split:
+  mode: split3
+  fractions: [0.7, 0.15, 0.15]
+preprocessing: {scaler_type: minmax, min_range: 0.02, clip: null}
+windows: {window_size: 100, step: 1, train_step: 5}
+training: {max_epochs: 100, patience: 10, min_delta: 1.0e-06, learning_rate: 0.001, weight_decay: 1.0e-05, batch_size: 64}
+models:
+  pca: {n_components: 0.99, random_state: 42}
+  pca_pointwise: {n_components: 0.6}
+  conv_autoencoder:
+    channels: [16, 32]
+    latent_dim: 8
+  conv_autoencoder_untrained:
+    channels: [16, 32]
+    latent_dim: 8
+    score_batch_size: 64
+  lstm_autoencoder: {hidden_dim: 64, latent_dim: 4}
+  lstm_autoencoder_untrained: {hidden_dim: 64, latent_dim: 4, score_batch_size: 64}
+  lstm_forecaster: {hidden_dim: 48}
+  rolling_zscore: {top_k: 10, eps: 0.1}
+  input_norm: {}
+run_models: [pca, pca_pointwise, conv_autoencoder, conv_autoencoder_untrained, lstm_autoencoder, lstm_autoencoder_untrained,
+  lstm_forecaster, rolling_zscore, input_norm]
