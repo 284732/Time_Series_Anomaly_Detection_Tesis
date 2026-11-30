@@ -1421,6 +1421,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     l'ottimismo della scelta dello scoring; nello scenario `primary` il contesto del test non entra (D-20, D-32).
     Posizioni: il legame con le analisi passa da conteggi, prevalenza e `meta.json` (limite dichiarato sopra). VUS-PR
     assente dalla tabella `free`. «Attraversa δ» è un fatto descrittivo, non un esito di equivalenza o superiorità.
+  - **Colonne di attraversamento per `roc_auc` e `ap`:** nel report generato (`dl_vs_pca.csv`,
+    `dl_vs_pca_machines.csv`, `report.md`) le colonne di attraversamento di δ compaiono anche per `roc_auc` e `ap`, dove
+    non hanno significato (δ è definito solo per `ap_norm`, D-30); queste note non le usano. Il codice di
+    `src/tuning/split_compare.py` resta invariato (nessuna modifica dopo le metriche).
 
 ### D-57 · PCA a finestre con `n_components` intero: determinismo — APPROVATA · 2026-11-26
 - **Testo della voce APERTA (aperta il 2026-11-10; storico, invariato):**
@@ -3356,6 +3360,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Nota (2026-11-26, F9, la voce resta APERTA):** la voce si deciderà dopo aver visto le prestazioni per modello sulle
   6 macchine dev nel report di selezione di F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare
   nella tesi.
+- **Nota (2026-11-30, F9 passo 6, la voce resta APERTA):** i piani `configs/analysis/timing_no_rolling.yaml` e
+  `timing_with_rolling.yaml` hanno livelli provvisori **solo per misurare la durata di `analyze`** (soglie mobili con
+  livelli {99,0, 99,5} × `n_past` {720, 1440}, 2.880 escluso come da nota del 2026-11-10; PA solo su statica e
+  oracolo): non anticipano questa voce. Dettagli nella sezione F9 di `piano_operativo.md` (passo 6).
 
 ### D-43 · Descrittori per RQ3 (massimo 4) e ipotesi — APERTA · **Serve entro:** F10.
 - **Nota (2026-11-16, F7, la voce resta APERTA):** F7 implementa Spearman con IC bootstrap e l'interfaccia dei

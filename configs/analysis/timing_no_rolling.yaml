@@ -1,0 +1,24 @@
+# F9 passo 6 (piano approvato il 2026-11-30, sezione F9 di piano_operativo.md): SOLO MISURA DEI TEMPI di `analyze`
+# sui fit di V1 di F8 (configs/experiments/timing/f9_timing_v1.yaml), mai risultati. LIVELLI PROVVISORI SOLO PER LA
+# MISURA: non anticipano D-42 (APERTA). Forma = limite superiore plausibile del piano ufficiale: 2 scenari, 2
+# window_time_agg, le 7 coppie di scoring del tuning, 3 ts_agg, 2 soglie statiche, oracolo; PA solo su soglia statica
+# e oracolo (RQ1b ha pa falso, D-73; RQ1a combina PA con statica e oracolo, D-25).
+# I due piani timing_*.yaml sono identici salvo le soglie mobili: senza = parte statica; differenza = soglie mobili.
+# Questo file: SENZA soglie mobili.
+scenarios: [primary, test_context]
+window_time_aggs: [last, mean]
+scorings:
+  - {sensor_agg: mean, normalizer: none}
+  - {sensor_agg: mean, normalizer: std}
+  - {sensor_agg: max, normalizer: std}
+  - {sensor_agg: top5, normalizer: std}
+  - {sensor_agg: mean, normalizer: robust}
+  - {sensor_agg: max, normalizer: robust}
+  - {sensor_agg: top5, normalizer: robust}
+ts_aggs: [last, mean, max]
+thresholds:
+  static_pct: [98.0, 99.5]
+  roll_quantile: []
+  roll_robust_z: []
+  oracle: true
+pa: [static_pct, oracle]

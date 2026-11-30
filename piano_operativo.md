@@ -1255,6 +1255,39 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **6 — durata di `analyze` con soglie mobili** (`roll_quantile`, `roll_robust_z`) sui fit di V1 di F8, una tantum:
       due piani (con e senza soglie mobili), livelli provvisori solo per la misura (non anticipano D-42), letti solo i
       tempi; serve a dimensionare F10 e F11 e alla scelta della nota del 2026-11-16 sopra;
+      - **Piano approvato (2026-11-30, utente, con una semplificazione in due stadi):**
+        - **Esperimento:** `configs/experiments/timing/f9_timing_v1.yaml`, copia di V1 di F8 con il solo nome cambiato;
+          stessi `fit_key` di V1 (nessun fit nuovo; test `tests/test_f9_timing_configs.py`). Stesso `store/`,
+          esperimento separato: le analisi stanno in `store/runs/exploratory/f9_timing_v1/` e sono **solo tempi, mai
+          risultati**; nessuna metrica stampata né letta (la CLI stampa solo conteggi di righe e righe NaN per motivo).
+          `status` verificato: 114 `complete`, 0 `missing`.
+        - **Piani:** `configs/analysis/timing_no_rolling.yaml` e `timing_with_rolling.yaml`, identici salvo le soglie
+          mobili. Livelli provvisori **solo per la misura** (non anticipano D-42): 2 scenari, `window_time_aggs`
+          last/mean, le 7 coppie di scoring del tuning, `ts_aggs` last/mean/max, `static_pct` 98,0 e 99,5, oracolo;
+          nel secondo `roll_quantile` e `roll_robust_z` con livelli {99,0, 99,5} × `n_past` {720, 1440} (i due più
+          costosi tra i candidati {360, 720, 1440, 2880} della proposta, 2.880 escluso, nota su D-42; due livelli per
+          `n_past` per la parte di `roll_robust_z` ricalcolata a ogni livello). PA solo su soglia statica e oracolo
+          (RQ1b ha `pa` falso, D-73; RQ1a combina PA con statica e oracolo, D-25); il formato del piano lo permette.
+        - **Stadio 1 (misura):** i due `analyze` dalla CLI, lanciati dall'utente. T dalle durate del registro: piano
+          senza soglie mobili = parte statica; differenza tra i due = soglie mobili. Estrapolazione proporzionale (fit ×
+          punti) a 22 macchine e 5 seed per gli addestrati (D-09; deterministici una volta), dichiarata come rapporto.
+          T = durata stimata di `analyze` per un esperimento di F11 con il piano con soglie mobili.
+        - **Regola di decisione (fissata ora):** T ≤ 1 h → nessuna modifica; T > 1 h → ottimizzazioni della nota del
+          2026-11-16, ciascuna solo se il componente su cui agisce pesa almeno il 20% di T (riuso dello z di
+          `roll_robust_z` tra livelli con lo stesso `n_past`; verifica di `residuals.npz` una volta per fit, che resta);
+          stima dopo le ottimizzazioni T' > 3 h (o T > 3 h senza ottimizzazioni applicabili) → anche parallelizzazione
+          per macchina, con un piano strutturale proprio (CLAUDE.md §8). Se T o T' cade entro ±25% di una soglia, le
+          due misure si ripetono una volta (esperimento `f9_timing_v1b`) e si usa la media. Motivo: 1 h è meno del 10%
+          delle circa 14 h di fit per esperimento e una nuova analisi sta in una sessione; oltre 3 h ogni nuova analisi
+          costa mezza giornata per esperimento, da moltiplicare per i livelli di RQ1b.
+        - **Stadio 2 (solo se T > 1 h):** script con cronometri per macchina e per componente, con i suoi test (tabelle
+          identiche bit a bit con e senza cronometri, funzioni ripristinate), per scegliere l'ottimizzazione; poi un
+          caso golden nuovo (due livelli sullo stesso `n_past` per ciascuna politica mobile, più un `n_past` diverso)
+          generato con il codice attuale **prima** di qualunque modifica; ogni ottimizzazione lascia identici bit a bit
+          il golden di F6 e quello nuovo.
+        - **Condizioni dei run:** un solo run alla volta, nell'ordine senza → con soglie mobili, sul commit con albero
+          pulito; nessun altro carico; alimentazione «Prestazioni migliori», niente sospensione né schermo spento;
+          nessuna variabile `*_NUM_THREADS`.
     - **7 — precisione attesa (descrittiva, δ già fissato):** semilarghezza attesa degli IC (1 − α/m con α = 0,05 e
       m = 3, bootstrap-t stratificato 6/7/9, D-36, D-76) in funzione della deviazione dei Δ (quella delle dev più alcuni
       valori dichiarati) e confronto con δ = 0,05; nessuna probabilità simulata degli esiti di RQ2 con la media dei Δ

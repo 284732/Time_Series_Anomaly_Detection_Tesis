@@ -1,0 +1,39 @@
+# F9 passo 6 (piano approvato il 2026-11-30, nota nella sezione F9 di piano_operativo.md; nota del 2026-11-16 sulla
+# durata dell'analisi): SOLO MISURA DEI TEMPI di `analyze`, mai risultati. Le analisi di questo esperimento non si
+# leggono (nessuna metrica stampata né letta): T si ricava dalle durate del registro.
+# Copia di configs/experiments/protocol_switch_dev/v1_canonical.yaml (V1 di F8) con il solo nome cambiato: il nome non
+# entra nel fit_key, quindi i fit sono quelli di V1 (nessun fit nuovo; test tests/test_f9_timing_configs.py).
+# `status` atteso prima dei run: 114 complete, 0 missing. Solo le 6 macchine dev (D-08, D-51).
+experiment:
+  name: f9_timing_v1
+  kind: exploratory
+  seeds: [42, 43, 44]
+paths: {store_root: store}
+device: cpu
+data:
+  dataset: smd
+  data_dir: dataset
+  machines: [machine-1-1, machine-1-7, machine-2-6, machine-2-8, machine-3-11, machine-3-8]
+split:
+  mode: split3
+  fractions: [0.6, 0.2, 0.2]
+preprocessing: {scaler_type: minmax, min_range: 0.02, clip: null}
+windows: {window_size: 100, step: 1, train_step: 5}
+training: {max_epochs: 100, patience: 10, min_delta: 1.0e-06, learning_rate: 0.001, weight_decay: 1.0e-05, batch_size: 64}
+models:
+  pca: {n_components: 0.9, random_state: 42}
+  pca_pointwise: {n_components: 0.9}
+  conv_autoencoder:
+    channels: [32, 64]
+    latent_dim: 16
+  lstm_autoencoder: {hidden_dim: 64, latent_dim: 16}
+  conv_autoencoder_untrained:
+    channels: [32, 64]
+    latent_dim: 16
+    score_batch_size: 64
+  lstm_autoencoder_untrained: {hidden_dim: 64, latent_dim: 16, score_batch_size: 64}
+  lstm_forecaster: {hidden_dim: 64}
+  rolling_zscore: {top_k: 5, eps: 0.01}
+  input_norm: {}
+run_models: [pca, pca_pointwise, conv_autoencoder, lstm_autoencoder, conv_autoencoder_untrained, lstm_autoencoder_untrained,
+  lstm_forecaster, rolling_zscore, input_norm]
