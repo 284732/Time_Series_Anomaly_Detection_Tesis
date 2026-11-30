@@ -1245,6 +1245,13 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         di circa 2,1 h a muro (ipotesi di pianificazione: regola del passo 8 con fattore 7/6) e circa 1,8 GB; posizioni
         di test, maschere, eventi e contesto ricalcolate da dati e config, con il limite dichiarato; lettura fissata
         prima dei run; nessuna variante con la configurazione dello slot 1;
+      - **Fatto (2026-11-30, nota «Fatto» su D-46):** codice, test e config nel commit `6b3d426`; fit e `analyze`
+        lanciati dall'utente su quel commit (registro righe 62–69, 114/114 fit `complete` per split, 0 falliti);
+        analisi `06547f6cf48b` (60/20/20) e `29f2073b10c1` (70/15/15); controlli preliminari tutti superati. Durata:
+        fit 70/15/15 2,48 h (stima 1,99 h), 60/20/20 4 min 27 s, `analyze` 46 s e 42 s; disco dei fit nuovi 1,32 GB
+        (70/15/15) e 0,42 GB (60/20/20). `ap_norm`, Δ delle medie
+        (70/15/15 − 60/20/20): Conv-AE −0,0452, LSTM-AE −0,0204, previsione −0,0225, `pca` −0,0007; Δ(DL − `pca`)
+        cambia segno per Conv-AE e previsione, nessuna media attraversa ±δ. Report in `reports_local/f9_split_compare/`;
     - **6 — durata di `analyze` con soglie mobili** (`roll_quantile`, `roll_robust_z`) sui fit di V1 di F8, una tantum:
       due piani (con e senza soglie mobili), livelli provvisori solo per la misura (non anticipano D-42), letti solo i
       tempi; serve a dimensionare F10 e F11 e alla scelta della nota del 2026-11-16 sopra;
@@ -1261,6 +1268,9 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         - **Limite inferiore:** stima con i soli secondi per epoca del pilota (passo 3).
         - **Epoche:** `stopped_epoch` dei fit di F9 del punto selezionato (non dipendono dalla velocità).
         - Nessuna regola di esclusione dei fit lenti: la mediana basta.
+        - **Annotazione (2026-11-30, passo 5, nota «Fatto» su D-46):** con questa regola (adattata al 70/15/15, fattore
+          7/6) il fit del 70/15/15 ha richiesto 2,48 h effettive contro 1,99 h stimate (rapporto circa 1,25); disco
+          1,32 GB contro 1,4 GB stimati.
         - **Motivo:** il rallentamento per risparmio energetico a schermo spento è concentrato in 3 fit
           (`lstm_autoencoder`, machine-3-11, seed 42/43/44 dello slot 2: 9,15 h, 7,22 h e 2,18 h di fit, con epoche
           normali; `run.log` dello slot 2, righe 108, 110, 112; `fit_summary.csv`, righe 55–57), che da soli fanno

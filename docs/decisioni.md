@@ -1349,6 +1349,78 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Ordine:** codice, test e config generate (5a, nessuna metrica) → revisione e commit → `status`, `fit` e `analyze`
     dei due esperimenti lanciati dall'utente sul commit, albero pulito, risparmio energetico disattivato → script di
     confronto e nota «Fatto» qui (5c).
+- **Nota (2026-11-30, F9 passo 5): Fatto, confronto dello split.** Solo fatti, letti con le regole della nota
+  precedente; uscite in `reports_local/f9_split_compare/` (escluso da git).
+  - **Run:** lanciati dall'utente sul commit `6b3d426` con albero pulito; registro righe 62–69 (4 `started`, 4
+    `completed`, `dirty` falso), nessuna riga WARNING o ERROR nei 4 `run.log`. Fit: 114/114 `complete` per ciascuno
+    split, 0 falliti. Analisi (piano `637e9fcb96b9…`, lo stesso della selezione): 60/20/20 `06547f6cf48b`,
+    70/15/15 `29f2073b10c1`.
+  - **Durata effettiva (registro, tempo a muro):** fit 60/20/20 4 min 27 s (stima 0,07 h); fit 70/15/15 2 h 29 min
+    (2,48 h; stima 1,99 h, intervallo 1,15–3,31 h; rapporto effettivo / stima circa 1,25, annotato per il passo 8);
+    `analyze` 46 s e 42 s (stima 22–26 s). Dal primo `started` all'ultimo `completed`: 2 h 36 min.
+  - **Disco (sola lettura delle cartelle `store/fits/<fit_key>`, `fit_key` dalla tabella `fits` delle analisi):** 114
+    fit nuovi del 70/15/15 1,32 GB (stima 1,4 GB); 36 fit nuovi del 60/20/20 (AE non addestrati) 0,42 GB (stima
+    0,4 GB); totale 1,73 GB.
+  - **Controlli preliminari:** tutti superati. `fit_payload` uguali salvo `split`; righe `free` delle famiglie
+    selezionate nel 60/20/20 identiche bit a bit a quelle degli slot (4.440 righe); posizioni (test, maschere, eventi,
+    contesto) uguali tra gli split sulle 6 macchine; conteggi e prevalenza delle righe `free` e segmenti e residui del
+    test nei `meta.json` uguali ai ricalcolati.
+  - **`ap_norm`, media sulle 6 macchine nei due split e Δ = 70/15/15 − 60/20/20** (mediana, minimo e massimo dei Δ per
+    macchina; macchine con Δ > 0 / < 0 / = 0):
+
+    | modello | 60/20/20 | 70/15/15 | Δ delle medie | mediana Δ | min Δ | max Δ | + / − / 0 |
+    |---|---|---|---|---|---|---|---|
+    | `pca` | 0,5198 | 0,5191 | −0,0007 | +0,0017 | −0,0291 | +0,0219 | 3 / 3 / 0 |
+    | `pca_pointwise` | 0,5018 | 0,4837 | −0,0181 | −0,0021 | −0,0940 | −0,0000 | 0 / 6 / 0 |
+    | `conv_autoencoder` | 0,5274 | 0,4823 | −0,0452 | −0,0276 | −0,1108 | +0,0019 | 2 / 4 / 0 |
+    | `conv_autoencoder_untrained` | 0,4686 | 0,4577 | −0,0108 | −0,0047 | −0,0403 | +0,0000 | 1 / 5 / 0 |
+    | `lstm_autoencoder` | 0,5188 | 0,4984 | −0,0204 | −0,0036 | −0,1440 | +0,0687 | 1 / 5 / 0 |
+    | `lstm_autoencoder_untrained` | 0,4792 | 0,4823 | +0,0031 | +0,0013 | −0,0209 | +0,0293 | 5 / 1 / 0 |
+    | `lstm_forecaster` | 0,5227 | 0,5002 | −0,0225 | −0,0029 | −0,1773 | +0,0585 | 2 / 4 / 0 |
+    | `rolling_zscore` | 0,1348 | 0,1472 | +0,0124 | +0,0011 | −0,0018 | +0,0385 | 4 / 1 / 1 |
+    | `input_norm` | 0,4755 | 0,4677 | −0,0077 | −0,0007 | −0,0529 | +0,0114 | 2 / 4 / 0 |
+
+    Secondarie (`roc_auc`, `ap`) nel report; nessun Δ mancante.
+  - **Minimi per macchina delle famiglie addestrate:** `lstm_autoencoder` e `lstm_forecaster` hanno il minimo su
+    machine-3-8 (−0,1440 e −0,1773); `conv_autoencoder` su machine-1-1 (−0,1108), con machine-3-8 seconda (−0,1075).
+    La stessa macchina non guida quindi i minimi di tutte e tre. machine-3-8 dà il Δ minimo di `lstm_autoencoder`,
+    `lstm_forecaster`, `pca` (−0,0291) e `pca_pointwise` (−0,0940) e il secondo di `conv_autoencoder`; 3 dei 4
+    attraversamenti di δ per macchina di Δ(DL − `pca`) sono lì (sotto). machine-3-8 è una delle due macchine dev fisse,
+    già osservate prima dell'assegnazione (D-51, D-52).
+  - **|Δ| e deviazione standard tra seed (addestrati, ddof = 1):** mediana di |Δ| contro mediana della deviazione
+    standard tra seed nel 60/20/20 e nel 70/15/15: `conv_autoencoder` 0,0276 contro 0,0230 e 0,0087;
+    `lstm_autoencoder` 0,0226 contro 0,0057 e 0,0086; `lstm_forecaster` 0,0107 contro 0,0075 e 0,0045. In tutte e tre
+    la mediana di |Δ| è maggiore di entrambe le mediane della deviazione standard.
+  - **Δ(DL − `pca`), `ap_norm`, media sulle macchine** (60/20/20 → 70/15/15): `conv_autoencoder` +0,0077 → −0,0368
+    (cambio di segno); `lstm_autoencoder` −0,0010 → −0,0207 (nessun cambio di segno); `lstm_forecaster` +0,0030 →
+    −0,0189 (cambio di segno). Nessuna media attraversa +δ o −δ. Per macchina: cambi di segno 1 per famiglia
+    (`conv_autoencoder` machine-2-8, +0,0027 → −0,0087; `lstm_autoencoder` machine-3-8, +0,0425 → −0,0724;
+    `lstm_forecaster` machine-3-8, +0,1337 → −0,0146); attraversamenti: `conv_autoencoder` −δ su machine-3-8
+    (−0,0264 → −0,1048); `lstm_autoencoder` −δ su machine-1-7 (−0,0446 → −0,0881) e su machine-3-8;
+    `lstm_forecaster` +δ su machine-3-8. Secondarie (solo i cambi: δ è definito solo per `ap_norm`, D-30): in
+    `roc_auc` nessun cambio di segno delle medie (`conv_autoencoder` −0,0424 → −0,0538, `lstm_autoencoder` −0,0264 →
+    −0,0422, `lstm_forecaster` −0,0320 → −0,0362); in `ap` cambiano segno `conv_autoencoder` (+0,0044 → −0,0372) e
+    `lstm_forecaster` (+0,0016 → −0,0195), non `lstm_autoencoder` (−0,0026 → −0,0213).
+  - **Controlli parziali (non addestrati e `input_norm`):** Δ delle medie −0,0108 (`conv_autoencoder_untrained`),
+    +0,0031 (`lstm_autoencoder_untrained`), −0,0077 (`input_norm`); il Δ più grande in valore assoluto è su
+    machine-1-1 per `conv_autoencoder_untrained` (−0,0403) e `input_norm` (−0,0529), su machine-1-7 (+0,0293) per
+    `lstm_autoencoder_untrained`. Addestrato − non addestrato (media sulle macchine, `ap_norm`): Conv-AE 0,0589 →
+    0,0245; LSTM-AE 0,0396 → 0,0161.
+  - **Diagnostica dei fit:** al tetto (D-39) nel 60/20/20 1/18, 0/18, 4/18 (Conv-AE, LSTM-AE, previsione; uguali alla
+    selezione), nel 70/15/15 0/18, 0/18, 3/18; mediana di `stopped_epoch` 62 → 62, 42 → 45,5, 81 → 71; mediana delle
+    finestre di fit 3.411 → 3.983, di es 1.124 → 838,5, di cal 5.618,5 → 4.189.
+  - **Dichiarazioni (report):** confronto esplorativo e descrittivo sulle 6 macchine dev, nessun IC né test, D-05
+    invariata. Effetti confusi: dati di fit, segmento es e segmento cal cambiano insieme, e lo scaler si fitta su un
+    fit più lungo (D-65). Ottimismo della selezione: le configurazioni sono scelte sul 60/20/20 con lo stesso criterio,
+    quindi il Δ delle famiglie selezionate tende a essere negativo anche senza un effetto dello split (scarti tra
+    prima e seconda combinazione 0,001–0,005, nota «Fatto» su D-41); per gli addestrati il valore del 60/20/20 viene
+    dagli stessi fit su cui si è selezionato (controllo 3), quindi l'ottimismo comprende anche la realizzazione dei
+    seed su quei fit, che non si trasferisce al 70/15/15 (fit nuovi). Controllo parziale: AE non addestrati e
+    `input_norm` non hanno pesi appresi, ma architettura e scoring (o il solo scoring) vengono dalla selezione
+    (`derived`, D-69); il loro Δ isola soprattutto l'effetto di scaler (fit) e normalizer (cal), senza eliminare
+    l'ottimismo della scelta dello scoring; nello scenario `primary` il contesto del test non entra (D-20, D-32).
+    Posizioni: il legame con le analisi passa da conteggi, prevalenza e `meta.json` (limite dichiarato sopra). VUS-PR
+    assente dalla tabella `free`. «Attraversa δ» è un fatto descrittivo, non un esito di equivalenza o superiorità.
 
 ### D-57 · PCA a finestre con `n_components` intero: determinismo — APPROVATA · 2026-11-26
 - **Testo della voce APERTA (aperta il 2026-11-10; storico, invariato):**
