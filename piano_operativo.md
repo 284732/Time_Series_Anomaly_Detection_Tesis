@@ -1288,6 +1288,41 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         - **Condizioni dei run:** un solo run alla volta, nell'ordine senza → con soglie mobili, sul commit con albero
           pulito; nessun altro carico; alimentazione «Prestazioni migliori», niente sospensione né schermo spento;
           nessuna variabile `*_NUM_THREADS`.
+      - **Fatto (2026-12-01, stadio 1; nota su D-42):** due `analyze` di `f9_timing_v1` lanciati dall'utente il
+        2026-11-30 sul commit `a3834c1`, albero pulito, nell'ordine approvato; registro righe 70–73, entrambe le analisi
+        complete con il `plan_sha256` del loro piano, fit falliti 0, righe NaN 0, nessuna riga WARNING o ERROR nei
+        `run.log`. Analisi **solo tempi, mai risultati** (nessuna tabella di metriche aperta; di `analysis.json` letti
+        solo i campi d'identità e ambiente):
+        - `timing_no_rolling`: run `20261130T145011-6417bdbc`, analisi `77fbddd5adfb`, **336,7 s**;
+        - `timing_with_rolling`: run `20261130T145603-3517616c`, analisi `91591915c040`, **1039,1 s**;
+        - parte statica 336,7 s; soglie mobili (differenza) 702,5 s.
+        - **Thread non registrati:** lo stadio di analisi non registra il numero di thread (`analysis_environment` lo
+          esclude per costruzione, `run.json` contiene solo gli id); limite di questa misura, correzione proposta a
+          parte prima del congelamento di F10. Condizioni dichiarate dall'utente: thread predefiniti, nessuna variabile
+          `*_NUM_THREADS`.
+        - **Estrapolazione (stimatore a rapporto, fit × punti):** lunghezze di train e test delle 28 macchine lette come
+          solo conteggio di righe, **nessuna label** (dichiarato); cal e test da `segment_bounds` con 60/20/20. Punti =
+          cal + test: Σ dev 194.426, Σ delle 22 di valutazione 655.676 (con i soli punti del test il rapporto è lo
+          stesso, perché cal ≈ 20% di train e train ≈ test su ogni macchina). Fit per macchina: misura 19 (4
+          deterministici + 5 modelli con seed × 3); F11 29 (stessi 9 modelli: 7 selezionati + 2 AE non addestrati,
+          baseline descrittiva di D-69; 4 + 5 × 5 seed, D-09). Unità 19 × 194.426 = 3.694.094 contro 29 × 655.676 =
+          19.014.604: **rapporto 5,147**.
+        - **Coefficienti per il passo 8** (secondi per fit × punto di cal + test, a muro): parte statica 9,114·10⁻⁵;
+          soglie mobili 1,902·10⁻⁴ (8 coppie mobili; circa 2,38·10⁻⁵ per coppia se il costo è lineare nel numero di
+          coppie, ipotesi); totale 2,813·10⁻⁴.
+        - **T per un esperimento di F11:** statica 0,48 h + soglie mobili 1,00 h = **1,49 h** (senza i due AE non
+          addestrati, 19 fit per macchina: 0,97 h). Per 1 + livelli di scaler di RQ1b (numero aperto in D-42): 1
+          esperimento 1,49 h; 2 esperimenti 2,97 h; 3 esperimenti 4,46 h.
+        - **Ipotesi:** costo per fit uguale tra modelli (falso: 14 combinazioni per gli AE e la PCA, 7 per la
+          previsione, 1 per `rolling_zscore`; in F11 i fit con seed pesano 25/29 contro 15/19; errore di segno
+          incerto); i controlli preliminari (per macchina) sono nel rapporto (leggera sovrastima); una sola misura,
+          rumore non stimato; 5 seed anche per gli AE non addestrati.
+        - **Decisione dell'utente (opzione C): nessuna ottimizzazione di `analyze`, deviazione dichiarata dalla
+          regola del 2026-11-30** (T = 1,49 h > 1 h avrebbe portato allo stadio 2). Motivo: regola di sola ingegneria,
+          senza effetto sui risultati; T vicino alla soglia (0,97 h senza AE non addestrati, dentro la banda di
+          ripetizione); analisi non sorvegliate (1,5–4,5 h) contro circa 14 h di fit per esperimento; rischio di
+          modificare `analyze` prima del congelamento di F10, con la scadenza del 2026-12-10. Lo stadio 2 non si fa;
+          il golden nuovo (due livelli sullo stesso `n_past`) resta da scrivere solo se in futuro si ottimizza.
     - **7 — precisione attesa (descrittiva, δ già fissato):** semilarghezza attesa degli IC (1 − α/m con α = 0,05 e
       m = 3, bootstrap-t stratificato 6/7/9, D-36, D-76) in funzione della deviazione dei Δ (quella delle dev più alcuni
       valori dichiarati) e confronto con δ = 0,05; nessuna probabilità simulata degli esiti di RQ2 con la media dei Δ

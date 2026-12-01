@@ -3364,6 +3364,23 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   `timing_with_rolling.yaml` hanno livelli provvisori **solo per misurare la durata di `analyze`** (soglie mobili con
   livelli {99,0, 99,5} × `n_past` {720, 1440}, 2.880 escluso come da nota del 2026-11-10; PA solo su statica e
   oracolo): non anticipano questa voce. Dettagli nella sezione F9 di `piano_operativo.md` (passo 6).
+- **Nota (2026-12-01, F9 passo 6: Fatto; la voce resta APERTA):** durata di `analyze` misurata su `f9_timing_v1`
+  (fit di V1 di F8), commit `a3834c1`, registro righe 70–73. Analisi **solo tempi, mai risultati**: `77fbddd5adfb`
+  (`timing_no_rolling`, run `20261130T145011-6417bdbc`, 336,7 s) e `91591915c040` (`timing_with_rolling`, run
+  `20261130T145603-3517616c`, 1039,1 s); soglie mobili = differenza, 702,5 s. Thread non registrati dallo stadio di
+  analisi (limite; correzione da proporre prima di F10).
+  - **Estrapolazione a un esperimento di F11** (stimatore a rapporto fit × punti di cal + test, rapporto 5,147: 22
+    macchine di valutazione, lunghezze lette come solo conteggio di righe senza label; 29 fit per macchina = 9 modelli
+    con 5 seed per i 5 con seed, D-09, D-69): T = 0,48 h statica + 1,00 h soglie mobili = **1,49 h** (0,97 h senza i
+    due AE non addestrati). Con 1 + livelli di scaler di RQ1b (numero aperto qui): 1,49 h, 2,97 h, 4,46 h per 1, 2, 3
+    esperimenti. Coefficienti per il passo 8 e ipotesi nella nota «Fatto» del passo 6 di `piano_operativo.md`.
+  - **Per questa voce:** il costo delle soglie mobili è circa 2/3 di T con 8 coppie mobili; ogni coppia in meno nel
+    piano ufficiale riduce T in proporzione (ipotesi di costo lineare nelle coppie). Nessun livello si sceglie qui.
+  - **Deviazione dichiarata (decisione dell'utente, opzione C):** nessuna ottimizzazione di `analyze`, benché la regola
+    del 2026-11-30 (T > 1 h → stadio 2) lo prevedesse. Motivo: regola di sola ingegneria, senza effetto sui
+    risultati; T vicino alla soglia (0,97 h senza AE non addestrati, dentro la banda di ripetizione); analisi non
+    sorvegliate (1,5–4,5 h) contro circa 14 h di fit per esperimento; rischio di modificare `analyze` prima del
+    congelamento di F10 (scadenza 2026-12-10). Il golden nuovo resta da scrivere solo se in futuro si ottimizza.
 
 ### D-43 · Descrittori per RQ3 (massimo 4) e ipotesi — APERTA · **Serve entro:** F10.
 - **Nota (2026-11-16, F7, la voce resta APERTA):** F7 implementa Spearman con IC bootstrap e l'interfaccia dei
