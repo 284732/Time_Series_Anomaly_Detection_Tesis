@@ -1327,6 +1327,42 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       m = 3, bootstrap-t stratificato 6/7/9, D-36, D-76) in funzione della deviazione dei Δ (quella delle dev più alcuni
       valori dichiarati) e confronto con δ = 0,05; nessuna probabilità simulata degli esiti di RQ2 con la media dei Δ
       delle dev;
+      - **Piano approvato (2026-12-01, utente):** modulo `src/planning/precision.py` (pianificazione prima dei run
+        ufficiali: né tuning né `src/stats`), script `scripts/f9_expected_precision.py`, test
+        `tests/test_f9_expected_precision.py`.
+        - **Vincolo:** l'esito del passo 7 **non può portare a cambiare δ, α, m o il metodo di RQ2**; se la
+          semilarghezza attesa supera δ, si dichiara come limite di precisione prima dei run ufficiali.
+        - **Metodo replicato senza modifiche:** `resample_indices` e `bootstrap_t_interval` di `src/stats/bootstrap.py`
+          (D-76); strati 6/7/9 (numerosità delle 22 macchine di valutazione ricavate dalla config: nessun loro dato);
+          livello 1 − 0,05/3; B = 10.000 (minimo di D-36 per `kind: official`); una sola matrice di indici da seed
+          fisso, condivisa dalle repliche come nel run vero. Semilarghezza h = (upper − lower)/2, più le due distanze
+          dal centro (IC non simmetrico).
+        - **Fatti che semplificano:** t* e SE non cambiano per spostamenti globali o di un intero gruppo (ricampionamento
+          e varianze dentro gli strati), quindi h non dipende dalla media dei Δ né dagli effetti di gruppo; h scala
+          esattamente con la scala dei Δ. Si simula a σ = 1 per forma (κ = E[h]/σ); la griglia si calcola con chiamate
+          vere sugli stessi valori standardizzati, a verifica della linearità.
+        - **Modello generativo (dichiarato prima):** Δ_i = σ_g(i)·ε_i con ε_i indipendenti a media 0 e varianza 1 (μ e
+          γ non influiscono su h); σ = deviazione standard dentro i gruppi, combinata con pesi nₕ − 1. Forme: normale
+          omoschedastica (principale); t₃/√3 omoschedastica; normale eteroschedastica con rapporti 0,5 / 1 / 2 per i
+          gruppi 1/2/3 come in `scripts/sim_ci_methods.py`, riscalati a σ combinata; lognormale centrata a varianza 1
+          (definizione di `sim_ci_methods.py`).
+        - **σ delle dev:** Δ(DL − `pca`) per Conv-AE, LSTM-AE e previsione, `ap_norm`, righe `free` dello scenario
+          `primary`, `ts_agg` last, combinazione selezionata, media sui seed, dalle analisi `06547f6cf48b` (60/20/20,
+          principale) e `29f2073b10c1` (70/15/15, seconda lettura) lette con le funzioni e i controlli del passo 5;
+          deviazione totale (ddof = 1, 5 gradi di libertà) e combinata dentro i gruppi (3 gradi di libertà), con IC
+          al 95% da χ². Griglia: σ ∈ {0,02, 0,03, 0,05, 0,075, 0,10, 0,125, 0,15, 0,20, 0,30}.
+        - **Repliche:** R = 10.000 per forma a σ = 1; griglia con le prime 1.000 della forma principale. Seed fissi:
+          20261201 (dati), 20261202 (indici).
+        - **Uscite:** per forma e σ E[h], deviazione standard e quantili 5/50/95% di h, distanze medie dal centro,
+          errore Monte Carlo, E[h]/δ; κ e σ\* = δ/κ (e con la mediana); numero di repliche per stato
+          (`bootstrap_t`, `degenerate`, errore `BootstrapError` di IC non calcolabile o non finito): le repliche
+          `degenerate` restano nei riepiloghi con h = 0, cioè l'IC che `bootstrap_t_interval` restituisce; le repliche
+          con errore non hanno IC, si contano e si riportano, mai escluse in silenzio. Se per qualche forma o σ ci
+          sono repliche degenerate o in errore, il report riporta anche E[h] e σ\* senza le degenerate, accanto alla
+          versione principale (h = 0); se sono zero, lo scrive esplicitamente (aggiunta dell'utente, 2026-12-01).
+        - **Non si fa:** probabilità simulate degli esiti di RQ2; uso delle medie dei Δ delle dev; coperture o
+          potenza; modifiche a `src/stats`; dati delle macchine di valutazione.
+        - **Ordine:** 7a (nota, codice, test, suite) → revisione e commit → run dell'utente → 7c (nota «Fatto»).
     - **8 — costo e disco di F11** con le configurazioni selezionate e per ogni livello di scaler di RQ1b (D-42 aperta):
       dalle lunghezze di train e test delle 22 macchine di valutazione (sola lettura delle lunghezze, nessuna label;
       dichiarato), dai tempi per epoca e dalle epoche dei fit di F9.
