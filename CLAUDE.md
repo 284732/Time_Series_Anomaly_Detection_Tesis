@@ -130,20 +130,21 @@ Problemi noti della pipeline storica (non da preservare), con lo stato nella nuo
 - `configs/config.yaml` (default di `main.py`) non esiste: usare sempre una config esplicita.
 
 ### 3.4 Architettura target
-Descritta in `proposta_architettura_target.md` e realizzata secondo `piano_operativo.md`. F0–F7, M1 e F8 sono chiuse.
+Descritta in `proposta_architettura_target.md` e realizzata secondo `piano_operativo.md`. F0–F7, M1, F8 e F9 sono chiuse.
 Sono realizzati, validati in `legacy2` con M1 e misurati con il protocollo canonico in F8:
 - lo stadio di fit: checkpoint e residui per sensore, `fit_key` = hash della config rilevante + `FIT_CODE_VERSION`;
 - lo stadio di analisi: nessun fit, tabella lunga;
 - lo stadio di statistica e report.
 
-Restano F9 (tuning, in corso: piano approvato il 2026-11-26, sezione F9 di `piano_operativo.md`), F10 (congelamento),
-F11 (run ufficiali) e F12 (pulizia). Le griglie di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
+F9 (tuning) è chiusa il 2026-12-01: configurazioni selezionate in `configs/tuning/selected.yaml`, nota di chiusura nella
+sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F10 (congelamento), F11 (run ufficiali) e F12
+(pulizia). Le griglie di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
 `configs/models/`, che si unisce a ogni esperimento (D-41).
 
-**Decisioni nel registro `docs/decisioni.md` (stato al 2026-11-26):**
+**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-01):**
 - **approvate:** D-01…D-26, D-30, D-32, D-33, D-34, D-36…D-41, D-45, D-46, D-50…D-77;
 - **aperte** (sezione D del registro): D-42, D-43, D-44 (servono entro F10; si decidono dopo il report di selezione di
-  F9, da dichiarare);
+  F9, da dichiarare; costi per livelli di scaler nella nota del 2026-12-01 su D-42);
 - D-31 è sostituita da D-32.
 
 ## 4. Protezione di dataset, risultati e configurazioni storiche

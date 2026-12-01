@@ -3423,6 +3423,19 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     risultati; T vicino alla soglia (0,97 h senza AE non addestrati, dentro la banda di ripetizione); analisi non
     sorvegliate (1,5–4,5 h) contro circa 14 h di fit per esperimento; rischio di modificare `analyze` prima del
     congelamento di F10 (scadenza 2026-12-10). Il golden nuovo resta da scrivere solo se in futuro si ottimizza.
+- **Nota (2026-12-01, F9 passo 8: costi per numero di livelli di scaler; la voce resta APERTA):** nessun livello si
+  sceglie qui. Ogni livello di scaler di RQ1b è un esperimento intero (lo scaler entra nel `fit_key`), eseguito in
+  serie dopo l'ufficiale. Per esperimento: fit 9,26 h (principale) / 11,57 h (× 1,25), `analyze` 0,48–1,49 h per
+  0–8 coppie di soglie mobili, disco 6,90 GB. Totali con fit × 1,25 e k = 8:
+
+  | livelli di scaler oltre all'ufficiale | esperimenti | ore | ore con il 10% sul fit | disco dei fit |
+  |---|---|---|---|---|
+  | 0 | 1 | 13,1 | 14,2 | 6,9 GB |
+  | 1 | 2 | 26,1 | 28,4 | 13,8 GB |
+  | 2 | 3 | 39,2 | 42,7 | 20,7 GB |
+
+  Calendario e ipotesi nella nota «Fatto» del passo 8 di `piano_operativo.md` (con inizio dal 2026-12-03 al
+  2026-12-06 e PC acceso giorno e notte, tutti e tre i casi finiscono prima del 2026-12-10).
 
 ### D-43 · Descrittori per RQ3 (massimo 4) e ipotesi — APERTA · **Serve entro:** F10.
 - **Nota (2026-11-16, F7, la voce resta APERTA):** F7 implementa Spearman con IC bootstrap e l'interfaccia dei

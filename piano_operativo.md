@@ -1461,6 +1461,42 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
           5 seed anche per gli AE non addestrati; residui lineari nei punti; una sola misura per sorgente.
         - **Ordine:** 8a (nota, codice, test, suite) → revisione e commit → run dell'utente → 8c (nota «Fatto», che
           sostituisce la stima di circa 14 h della sezione F11).
+      - **Fatto (2026-12-01, nota su D-42):** codice e test nel commit `046cf90`; script lanciato dall'utente su quel
+        commit; report in `reports_local/f9_cost_f11/` (escluso da git). Ingressi: analisi `06547f6cf48b` (60/20/20,
+        punto selezionato) e `29f2073b10c1` (70/15/15, back-test); analisi del passo 6 `77fbddd5adfb` e `91591915c040`;
+        lunghezze delle 22 macchine di valutazione come solo conteggio di righe, nessuna label.
+        - **Fit di un esperimento di F11** (638 fit, ore a muro): limite inferiore (pilota) 5,59; **principale 9,26**;
+          principale × 1,25 **11,57** (usata per il calendario); tutti al tetto di 100 epoche 15,47; tetto × 1,25 19,33.
+          Fatto: per Conv-AE i secondi per epoca del pilota superano la mediana dei fit veri (scenario `lower` 1,00 h
+          contro `main` 0,92 h per questa famiglia), quindi lo scenario `lower` è un limite inferiore solo nel totale.
+        - **`analyze` per esperimento:** k = 0 → 0,48 h; k = 2 → 0,73 h; k = 4 → 0,98 h; k = 8 → 1,49 h (= passo 6,
+          controllo).
+        - **Disco per esperimento:** fit 6,90 GB; analisi 0,013–0,025 GB (k = 0–8).
+        - **Back-test sul 70/15/15:** durata a muro / stima 1,297; scomposizione: secondi per epoca (somma effettiva dei
+          tempi / stima con le epoche effettive) 1,263, epoche (stima con le epoche effettive / stima con quelle del
+          60/20/20) 1,025, resto del run (durata a muro / somma dei tempi) 1,002. Il rapporto 1,25 è quindi plausibile
+          e forse lievemente ottimista; la differenza viene quasi tutta dai secondi per epoca.
+        - **Calendario principale** (fit × 1,25, k = 8, inizio 2026-12-03 alle 00:00; margine in giorni a fine
+          giornata):
+
+          | esperimenti | margine sul fit | ore | ore al giorno | giorni | fine | al 10/12 | al 15/12 |
+          |---|---|---|---|---|---|---|---|
+          | 1 | 0% | 13,1 | 24 / 16 / 10 | 0,54 / 0,82 / 1,31 | 03/12 13:03 / 03/12 19:35 / 04/12 07:20 | 7,46 / 7,18 / 6,69 | 12,46 / 12,18 / 11,69 |
+          | 1 | 10% | 14,2 | 24 / 16 / 10 | 0,59 / 0,89 / 1,42 | 03/12 14:13 / 03/12 21:19 / 04/12 10:07 | 7,41 / 7,11 / 6,58 | 12,41 / 12,11 / 11,58 |
+          | 2 | 0% | 26,1 | 24 / 16 / 10 | 1,09 / 1,63 / 2,61 | 04/12 02:07 / 04/12 15:10 / 05/12 14:41 | 6,91 / 6,37 / 5,39 | 11,91 / 11,37 / 10,39 |
+          | 2 | 10% | 28,4 | 24 / 16 / 10 | 1,18 / 1,78 / 2,84 | 04/12 04:26 / 04/12 18:39 / 05/12 20:14 | 6,82 / 6,22 / 5,16 | 11,82 / 11,22 / 10,16 |
+          | 3 | 0% | 39,2 | 24 / 16 / 10 | 1,63 / 2,45 / 3,92 | 04/12 15:10 / 05/12 10:46 / 06/12 22:02 | 6,37 / 5,55 / 4,08 | 11,37 / 10,55 / 9,08 |
+          | 3 | 10% | 42,7 | 24 / 16 / 10 | 1,78 / 2,67 / 4,27 | 04/12 18:39 / 05/12 15:58 / 07/12 06:22 | 6,22 / 5,33 / 3,73 | 11,22 / 10,33 / 8,73 |
+
+          Caso più stretto in `calendar.csv` (inizio 2026-12-06, 3 esperimenti, margine 10%, 10 h al giorno): fine il
+          2026-12-10 alle 06:22, margine 0,73 giorni rispetto al 2026-12-10.
+        - **Ipotesi:** quelle del report (adattamento dichiarato della regola del 2026-11-30; 1,25 correzione empirica;
+          tasso per unità costante tra macchine; epoche delle dev; 5 seed anche per gli AE non addestrati; residui
+          lineari nei punti; `analyze` lineare in k; esperimenti in serie; una sola misura per sorgente; rallentamento a
+          schermo spento non assorbito dalla mediana).
+        - **Lettura descrittiva:** fino a 3 esperimenti rientrano prima del 2026-12-10 con PC acceso giorno e notte; il
+          vincolo è il congelamento di F10. **Condizione di F11:** almeno 25–30 GB liberi su disco (3 × 6,90 GB di fit
+          più analisi e margine), oltre alle condizioni della nota «Piano approvato».
   - **Esecuzione:** fit sequenziali (il lock dello store è esclusivo per tutta la durata di `fit` e `analyze`:
     `src/pipeline/fit.py:372`, `src/pipeline/analyze.py:397`); i run li lancia l'utente.
   - **Dai «Passati a F9» di F8:** `contrasts.csv` invariato (F9 non riusa `scripts/protocol_switch_report.py`); test
@@ -1470,6 +1506,25 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     scelte di scoring, modello di previsione senza `window_time_agg`, PCA su fit+es ed epoche fisse non eseguite) e
     D-42, D-43, D-44 decise dopo il report di selezione di F9.
 - **Impatto sui risultati:** sceglie gli iperparametri finali. Questi risultati sono **esplorativi**, non della tesi.
+- **Nota di chiusura (2026-12-01): F9 completata.**
+  - **«Completata quando» soddisfatto:** configurazioni selezionate in `configs/tuning/selected.yaml`, con la
+    motivazione nelle note «regole» e «Fatto» su D-41 (e nota su D-69 per gli AE non addestrati).
+  - **Passi 0–8 chiusi:** 0–2 (preparazione, griglia), 3 (pilota, K = 8), 4 (selezione), 5 (split 70/15/15, nota
+    «Fatto» su D-46), 6 (durata di `analyze`, nota su D-42), 7 (precisione attesa degli IC, nota su D-36), 8 (costo,
+    disco e calendario di F11, nota su D-42).
+  - **Deviazioni dichiarate:** gli esperimenti esplorativi con PCA su fit+es (D-06) e con epoche fisse non sono stati
+    eseguiti (fuori da F9 per D-41 e D-06); passo 6, opzione C: nessuna ottimizzazione di `analyze`, deviazione dalla
+    regola del 2026-11-30 registrata con il motivo.
+  - **Decisioni aperte per F10:** D-42 (livelli dei fattori, compresi scaler e soglie mobili), D-43 (descrittori di
+    RQ3), D-44 (regole di esclusione).
+  - **Difetti noti da trattare:**
+    - `src/tuning/split_compare.py` scrive colonne di attraversamento di δ anche per `roc_auc` e `ap`, dove non hanno
+      significato (nota «Fatto» su D-46; codice invariato dopo le metriche);
+    - le analisi pubblicate prima del commit `d97574e` non registrano i thread (nota del 2026-12-01 su D-72);
+    - nello scenario `lower` del passo 8 i secondi per epoca del pilota di Conv-AE superano la mediana dei fit veri
+      (nota «Fatto» del passo 8);
+    - dalle note di F12: messaggio di log degli AE non addestrati («patience=5») e piano di analisi senza soglie che
+      passa il validatore ma fa fallire `analyze` (note del 2026-11-24 e del 2026-11-27).
 
 ### F10 — Congelamento del piano di analisi
 - **Obiettivo:** fissare RQ, δ e analisi prima di vedere i risultati ufficiali.
@@ -1507,9 +1562,14 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
 - **Obiettivo:** risultati della tesi sulle 22 macchine di valutazione.
 - **File:** nessuno nuovo; si eseguono solo la config dell'esperimento e i due piani congelati in F10. *(rev.
   2026-11-16: prima «File (nuovi): `configs/experiments/official.yaml`», ora scritta e congelata in F10, nota su D-09.)*
-- **Esecuzione:** `fit` → `analyze` → `stats` → `report`. Stima: circa 14 h a muro e circa 7–8 GB per esperimento,
-  con le architetture storiche (dai costi di V1 di F8); si rifà al passo 8 di F9 con le configurazioni selezionate.
-  *(rev. 2026-11-26: prima «circa 6 ore di CPU per i fit».)*
+- **Esecuzione:** `fit` → `analyze` → `stats` → `report`. Stima per esperimento (passo 8 di F9, configurazioni
+  selezionate, 22 macchine, 638 fit): fit 9,26 h a muro (principale), 11,57 h con la correzione empirica × 1,25
+  (usata per il calendario), 15,47–19,33 h se tutti i fit addestrati arrivano al tetto di 100 epoche; `analyze`
+  0,48–1,49 h secondo il numero di coppie di soglie mobili (0–8); disco 6,90 GB di fit. Con 1, 2, 3 esperimenti
+  (fit × 1,25, k = 8): 13,1 h, 26,1 h, 39,2 h (14,2 h, 28,4 h, 42,7 h con il 10% di margine sul fit). Almeno
+  25–30 GB liberi. *(rev. 2026-12-01: prima «circa 14 h a muro e circa 7–8 GB per esperimento, con le architetture
+  storiche (dai costi di V1 di F8); si rifà al passo 8 di F9 con le configurazioni selezionate»; rev. 2026-11-26:
+  prima «circa 6 ore di CPU per i fit».)*
 - **Completata quando:** IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 sono generati dal piano congelato e da un commit noto; il registro è aggiornato.
 - **Rischi:** un fit fallito si gestisce secondo la regola di esclusione congelata, non decidendo dopo.
 - **Impatto sui risultati:** sono i risultati.
