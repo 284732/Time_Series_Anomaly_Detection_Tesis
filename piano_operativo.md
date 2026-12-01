@@ -1363,6 +1363,45 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         - **Non si fa:** probabilità simulate degli esiti di RQ2; uso delle medie dei Δ delle dev; coperture o
           potenza; modifiche a `src/stats`; dati delle macchine di valutazione.
         - **Ordine:** 7a (nota, codice, test, suite) → revisione e commit → run dell'utente → 7c (nota «Fatto»).
+      - **Fatto (2026-12-01, nota su D-36):** codice e test nel commit `f677ef1`; script lanciato dall'utente su quel
+        commit; report in `reports_local/f9_expected_precision/` (escluso da git). Analisi lette: `06547f6cf48b`
+        (60/20/20), `29f2073b10c1` (70/15/15); torch 4 thread. Esiti, senza interpretazioni oltre a quelle elencate:
+        - **κ = E[h]/σ e σ\* = δ/κ** (R = 10.000 per forma, B = 10.000, livello 1 − 0,05/3):
+
+          | forma | κ (media) | κ (mediana) | σ\* (media) | σ\* (mediana) | errore MC di κ |
+          |---|---|---|---|---|---|
+          | normale | 0,5771 | 0,5738 | 0,0866 | 0,0871 | 0,0010 |
+          | t₃ | 0,5827 | 0,4961 | 0,0858 | 0,1008 | 0,0075 |
+          | eteroschedastica | 0,6068 | 0,5933 | 0,0824 | 0,0843 | 0,0015 |
+          | lognormale | 0,8056 | 0,5445 | 0,0621 | 0,0918 | 0,0229 |
+
+          Repliche degenerate o in errore: **0 su 49.000** (versione principale e senza degenerate coincidono).
+          Linearità della griglia rispetto a σ·h(1): scarto relativo massimo 8,4·10⁻¹⁶.
+        - **Griglia, forma normale** (R = 1.000 per σ):
+
+          | σ | 0,02 | 0,03 | 0,05 | 0,075 | 0,10 | 0,125 | 0,15 | 0,20 | 0,30 |
+          |---|---|---|---|---|---|---|---|---|---|
+          | E[h] | 0,0116 | 0,0174 | 0,0290 | 0,0435 | 0,0580 | 0,0725 | 0,0870 | 0,1159 | 0,1739 |
+          | q05–q95 di h | 0,008–0,015 | 0,013–0,022 | 0,021–0,037 | 0,032–0,056 | 0,042–0,074 | 0,053–0,093 | 0,063–0,112 | 0,084–0,149 | 0,126–0,223 |
+
+        - **σ dei Δ(DL − `pca`) delle dev** (`ap_norm`; dentro i gruppi con 3 gradi di libertà, totale con 5; IC al
+          95% da χ²):
+
+          | coppia | split | dentro i gruppi [IC] | totale [IC] |
+          |---|---|---|---|
+          | Conv-AE − `pca` | 60/20/20 | 0,147 [0,083, 0,547] | 0,151 [0,094, 0,370] |
+          | Conv-AE − `pca` | 70/15/15 | 0,092 [0,052, 0,344] | 0,123 [0,077, 0,301] |
+          | LSTM-AE − `pca` | 60/20/20 | 0,120 [0,068, 0,446] | 0,108 [0,068, 0,265] |
+          | LSTM-AE − `pca` | 70/15/15 | 0,119 [0,067, 0,443] | 0,124 [0,077, 0,303] |
+          | previsione − `pca` | 60/20/20 | 0,133 [0,075, 0,494] | 0,106 [0,066, 0,259] |
+          | previsione − `pca` | 70/15/15 | 0,071 [0,040, 0,265] | 0,084 [0,052, 0,205] |
+
+        - **Lettura descrittiva:** con σ nell'intervallo delle stime dev (0,07–0,15) E[h] ≈ 0,04–0,09, cioè
+          paragonabile o superiore a δ = 0,05. «Equivalente» richiede h ≤ δ e |Δ̂| ≤ δ − h (con IC simmetrico; in
+          generale, con l'IC bootstrap-t non simmetrico, lower ≥ −δ e upper ≤ δ), quindi è raggiungibile solo con σ sotto σ\* e Δ̂
+          vicino a 0. Le stime dev sono imprecise (6 macchine, IC 0,04–0,55).
+        - **Limite di precisione dichiarato prima dei run ufficiali;** δ, α, m e il metodo di RQ2 restano invariati
+          (nota «Piano approvato» sopra); nessuna probabilità degli esiti.
     - **8 — costo e disco di F11** con le configurazioni selezionate e per ogni livello di scaler di RQ1b (D-42 aperta):
       dalle lunghezze di train e test delle 22 macchine di valutazione (sola lettura delle lunghezze, nessuna label;
       dichiarato), dai tempi per epoca e dalle epoche dei fit di F9.

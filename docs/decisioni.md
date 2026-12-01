@@ -541,6 +541,21 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Motivo:** il passo 7 di F9 (semilarghezza attesa degli IC) usa α e m; fissarli dopo averla vista ne farebbe
     dipendere la scelta.
   - **Restano da congelare** in `configs/stats/official.yaml` in F10 (D-73 P5), con B.
+- **Nota (2026-12-01, F9 passo 7: precisione attesa degli IC; la voce resta com'è):** semilarghezza attesa h
+  dell'IC bootstrap-t stratificato (D-76, `src/stats/bootstrap.py` senza modifiche) sul disegno 6/7/9, livello
+  1 − 0,05/3, B = R = 10.000 (`src/planning/precision.py`, `scripts/f9_expected_precision.py`, commit `f677ef1`;
+  report in `reports_local/f9_expected_precision/`). Dettagli e tabelle nella nota «Fatto» del passo 7 di
+  `piano_operativo.md`.
+  - **κ = E[h]/σ (σ = deviazione standard dei Δ dentro i gruppi) e σ\* = δ/κ:** normale 0,577 (σ\* 0,087); t₃ 0,583
+    (0,086; con la mediana 0,101); eteroschedastica 0,607 (0,082); lognormale 0,806 (0,062; con la mediana 0,092).
+    Repliche degenerate o in errore: 0 su 49.000.
+  - **σ delle dev:** Δ(DL − `pca`), `ap_norm`, 6 macchine: dentro i gruppi 0,071–0,147, totale 0,084–0,151, con IC
+    al 95% da χ² complessivamente 0,04–0,55.
+  - **Lettura descrittiva:** con σ tra 0,07 e 0,15, E[h] ≈ 0,04–0,09, paragonabile o superiore a δ = 0,05.
+    «Equivalente» richiede h ≤ δ e |Δ̂| ≤ δ − h (con IC simmetrico), quindi è raggiungibile solo con σ sotto σ\* e Δ̂
+    vicino a 0. Le stime dev sono imprecise.
+  - **Limite di precisione dichiarato prima dei run ufficiali.** δ (D-30), α, m e il metodo (D-76) restano
+    invariati; nessuna probabilità degli esiti di RQ2.
 
 ### D-45 · Secondo dataset — APPROVATA · 2026-11-16
 - **Testo della voce APERTA (storico, invariato):**
