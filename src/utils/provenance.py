@@ -114,6 +114,21 @@ def environment(lock_path: Union[str, Path] = DEFAULT_LOCK) -> Dict[str, Any]:
     }
 
 
+THREAD_FIELDS = ("torch_num_threads", "torch_num_interop_threads", "threadpools", "thread_env")
+
+
+def thread_info() -> Dict[str, Any]:
+    """Thread del processo: gli stessi campi (``THREAD_FIELDS``) e valori di ``environment``. Li registra lo stadio di
+    analisi in ``run.json`` e ``run.log`` (nota del 2026-12-01 su D-72), fuori dall'``analysis_id``."""
+    import torch
+    return {
+        "torch_num_threads": torch.get_num_threads(),
+        "torch_num_interop_threads": torch.get_num_interop_threads(),
+        "threadpools": threadpools(),
+        "thread_env": {v: os.environ.get(v) for v in THREAD_ENV_VARS},
+    }
+
+
 def environment_signature(env: Dict[str, Any]) -> Dict[str, Any]:
     """
     Parte dell'ambiente che, se cambia, rende un fit non riusabile in un run ufficiale:

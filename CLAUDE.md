@@ -233,7 +233,8 @@ La PCA si fitta solo su fit (D-06).
 ### Riproducibilità e regressione
 - `set_seed(seed)` prima di ogni modello; i modelli `deterministic = True` girano una sola volta: non introdurre in essi dipendenze dal seed.
 - Mai valori magici nel codice se esiste una chiave di config.
-- Il numero di thread di torch usato va registrato nella provenance di ogni run.
+- Il numero di thread usato va registrato nella provenance di ogni run di fit (`meta.json`) e di analisi (`run.json` e
+  `run.log`, nota del 2026-12-01 su D-72); lo stadio di statistica non usa torch né BLAS (D-73).
 - **Verifica di "nessun cambiamento numerico" (D-14):**
   - fino a M1: snapshot sintetico della pipeline storica (F1) e test golden dei residui; devono restare invariati;
   - a M1: confronto su dati reali tra nuova pipeline in modalità `legacy2` e run storici di riferimento (lo lancia l'utente);

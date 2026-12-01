@@ -2477,6 +2477,33 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   **Serve entro:** F6.
 - **Documenti:** piano F6 (testo corretto e nota); proposta §12 Fase 4 (nota), §5.1, §6, §9 (superate sui punti sopra,
   rimando di una riga in ciascuna); `CLAUDE.md` §3.4 (D-72 tra le approvate).
+- **Nota (2026-12-01, F9 passo 6; utente, modifica strutturale piccola approvata su proposta di Claude): thread del run
+  di analisi** (il testo sopra resta invariato).
+  - **Problema:** lo stadio di analisi non registrava il numero di thread (`analysis_environment` lo esclude per
+    costruzione; `run.json` conteneva solo gli id), contro la regola del `CLAUDE.md` §5. Emerso misurando la durata di
+    `analyze` (nota «Fatto» del 2026-12-01 su D-42).
+  - **Decisione (alternativa C):** all'avvio di ogni run di analisi si registra un blocco `threads` con gli stessi
+    campi e valori che i fit scrivono in `meta.json` (`provenance.environment`): `torch_num_threads`,
+    `torch_num_interop_threads`, `threadpools` (pool BLAS/OpenMP da `threadpoolctl`), `thread_env` (variabili
+    `*_NUM_THREADS`). Va in `run.json` del run (chiave `threads`) e in una riga INFO di `run.log` scritta subito dopo
+    l'apertura del run, che copre anche i run falliti o interrotti (che non scrivono `run.json`). Funzione
+    `provenance.thread_info()`.
+  - **Invariati:** `analysis_id`, `analysis.json`, golden di F6 e di F7, `ANALYSIS_CODE_VERSION` (nessuna uscita
+    confrontata cambia; stesso criterio di `allow_eval_machines`, F9 passo 1, nota su D-08).
+  - **Alternative scartate:** (A) thread in `components.environment`: `analysis_id` dipenderebbe dai thread, mentre le
+    tabelle non ne dipendono (residui identificati dai loro sha256, B12), e cambierebbero i golden di F6 e F7; (B)
+    blocco nuovo in `analysis.json` fuori da `components`: `analysis_id` invariato, ma cambia un'uscita confrontata dal
+    golden di F6 (campo da mascherare e golden da rigenerare).
+  - **Limite (da dichiarare):** le analisi già pubblicate, comprese le due di misura del passo 6 di F9
+    (`77fbddd5adfb`, `91591915c040`), non hanno i thread registrati.
+  - **Riconciliazione del `CLAUDE.md` §5:** la regola «Il numero di thread di torch usato va registrato nella
+    provenance di ogni run» diventa «il numero di thread usato va registrato nella provenance di ogni run di fit
+    (`meta.json`) e di analisi (`run.json` e `run.log`); lo stadio di statistica non usa torch né BLAS (D-73)»,
+    coerente con la nota di D-73 sui thread, che resta invariata.
+  - **Test:** `tests/test_f9_eval_refusal.py` (`BASE_RUN_JSON` con `threads`); test nuovi: blocco `threads` di
+    `run.json` uguale a `provenance.thread_info()` e agli stessi campi di `provenance.environment()` nello stesso
+    processo; riga INFO in `run.log` anche per un run fallito; tabelle e `analysis_id` dell'analisi sintetica uguali al
+    golden di F6 (test esistente, rieseguito).
 
 ### D-73 · Stadio di statistica e report (F7) — APPROVATA · 2026-11-16
 - **Decisione** (gli identificativi P1–P15 rimandano al piano F7):

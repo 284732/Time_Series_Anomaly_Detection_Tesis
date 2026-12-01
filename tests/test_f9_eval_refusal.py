@@ -28,7 +28,7 @@ DEV, EVAL = SYNTH_DEV[0], SYNTH_EVAL[0]
 MODELS = ("input_norm",)
 FLAG = "--allow-eval-machines"
 BASE_CREATED_BY = {"experiment", "kind", "run_id"}
-BASE_RUN_JSON = {"run_id", "stage", "analysis_id", "analysis_dir"}
+BASE_RUN_JSON = {"run_id", "stage", "analysis_id", "analysis_dir", "threads"}    # threads: nota del 2026-12-01 su D-72
 PLAN = {"scenarios": ["primary"], "window_time_aggs": ["last"],
         "scorings": [{"sensor_agg": "mean", "normalizer": "std"}], "ts_aggs": ["last"],
         "thresholds": {"static_pct": [98.0], "roll_quantile": [], "roll_robust_z": [], "oracle": False},

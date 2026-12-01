@@ -60,6 +60,8 @@ from src.utils.schema import MODEL_SCHEMAS, ConfigError
 
 ANALYSIS_FORMAT = 1
 RUN_JSON = "run.json"
+THREADS_KEY = "threads"                          # blocco dei thread in run.json (nota del 2026-12-01 su D-72)
+THREADS_LOG_PREFIX = "thread del run:"           # riga INFO di run.log scritta all'avvio del run
 STAGE = "analyze"
 _log = get_logger("analyze")
 
@@ -419,9 +421,11 @@ def _run(cfg, plan: ap.AnalysisPlan, datasets_dir, repo_root, allow_eval_machine
                               note="" if eval_info is None else fitmod.eval_note(eval_info["eval_machines"]))
         setup_run_logging(run.run_dir)
         try:
+            threads = provenance.thread_info()           # nota del 2026-12-01 su D-72: fuori dall'analysis_id
+            _log.info("%s %s", THREADS_LOG_PREFIX, json.dumps(threads, sort_keys=True))
             dest, legacy, info = _execute(store, cfg, plan, manifest, machines, segs, tasks, metas, lock, run, comps,
                                           aid, psha, datasets_dir)
-            recorded = _record_run(store, run, aid, dest, eval_info)
+            recorded = _record_run(store, run, aid, dest, eval_info, threads)
         finally:
             close_run_logging(run.run_dir)
     _log.info("analisi %s: righe free %d, thr %d, fits %d (failed %d); legacy %s", aid, info["rows"]["free"],
@@ -435,13 +439,17 @@ def _run(cfg, plan: ap.AnalysisPlan, datasets_dir, repo_root, allow_eval_machine
     return AnalysisReport(run.run_id, run.run_dir, aid, dest, counts, recorded, info["nan_reasons"])
 
 
-def _record_run(store: Store, run, aid: str, dest: Path, eval_info: Optional[Dict[str, Any]] = None) -> bool:
+def _record_run(store: Store, run, aid: str, dest: Path, eval_info: Optional[Dict[str, Any]] = None,
+                threads: Optional[Dict[str, Any]] = None) -> bool:
     """Dopo la pubblicazione l'analisi è completa (V13): ``run.json`` e registro sono solo il resoconto del run. Un
     loro errore è un avviso (``status`` segnalerà l'incongruenza, passo 7), mai un fallimento dell'analisi.
-    ``eval_info``: flag ``--allow-eval-machines`` e macchine eval (nota su D-08), solo se il flag è attivo."""
+    ``eval_info``: flag ``--allow-eval-machines`` e macchine eval (nota su D-08), solo se il flag è attivo.
+    ``threads``: ``provenance.thread_info()`` letto all'avvio del run (chiave ``threads``, nota del 2026-12-01 su
+    D-72); mai in ``analysis.json``, che è un'uscita confrontata dai golden."""
     try:
         doc = {"run_id": run.run_id, "stage": STAGE, "analysis_id": aid,
-               "analysis_dir": dest.relative_to(store.root).as_posix(), **(eval_info or {})}
+               "analysis_dir": dest.relative_to(store.root).as_posix(), **(eval_info or {}),
+               **({} if threads is None else {THREADS_KEY: threads})}
         (run.run_dir / RUN_JSON).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         store.finish_run(run, "completed", note=f"analysis_id {aid}")
         return True
