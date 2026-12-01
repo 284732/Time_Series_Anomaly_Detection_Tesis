@@ -1422,6 +1422,45 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
           sottostimerebbe, per questo il pilota resta solo il limite inferiore. Sostituisce la proposta di usare i
           tempi di V1 e del pilota (non registrata). Misura: script di sola lettura sui `meta.json` (nessuna metrica).
         - **Esecuzione di F11:** con il risparmio energetico disattivato.
+      - **Piano approvato (2026-12-01, utente):** modulo `src/planning/cost.py`, script `scripts/f9_cost_f11.py`,
+        test `tests/test_f9_cost_f11.py`; uscite in `reports_local/f9_cost_f11/` (cartella nuova). Nessun dato oltre
+        alle lunghezze: train e test delle 22 macchine di valutazione (e delle 6 dev) letti come solo conteggio di
+        righe, **nessuna label** (dichiarato); tempi da `meta.json`, tabelle `fits` e registro (nessuna metrica).
+        - **Fit di un esperimento di F11:** 22 macchine × (4 deterministici + 5 modelli con seed × 5 seed, D-09) =
+          638 fit; 9 modelli = 7 selezionati + 2 AE non addestrati (D-69). Fonte: i fit del punto selezionato, cioè
+          la tabella `fits` dell'analisi 60/20/20 del passo 5 (stessi `fit_key` degli slot, verificato) e i loro
+          `meta.json`; AE non addestrati dai 36 fit nuovi del passo 5. Modelli addestrati: secondi per epoca dalla
+          regola del 2026-11-30 (mediana sui 18 fit del punto selezionato), epoche = mediana di `stopped_epoch`;
+          deterministici e AE non addestrati: `fit_seconds`; residui: `residual_seconds`.
+        - **Adattamento dichiarato della regola del 2026-11-30 (non regola originale):** per scalare alle 22 macchine
+          i secondi per epoca (e i `fit_seconds` dei modelli senza epoche) si normalizzano per numero di unità di fit
+          (`fit_info.n_fit_samples`: finestre di fit, punti per la PCA puntuale) e i `residual_seconds` per punto di
+          train + test; si prende la mediana di questi tassi e la si moltiplica per le unità di ogni macchina.
+        - **Scenari:** limite inferiore (secondi per epoca del pilota, `store_pilot/`, stesse epoche); stima della
+          regola adattata (**principale**); stima × 1,25 (**correzione empirica** del passo 5, dichiarata come tale e
+          non come regola; usata per il calendario); limite superiore con tutti i fit addestrati al tetto di 100
+          epoche (anche × 1,25). Back-test sul 70/15/15 (sola lettura di `meta.json` e registro): stima con le epoche
+          del 60/20/20 e con quelle effettive contro la somma dei tempi dei fit e contro la durata a muro, per
+          scomporre il rapporto 1,25 (secondi per epoca, epoche, resto del run); non cambia regola né colonne.
+        - **`analyze`:** coefficienti del passo 6 ricalcolati dal registro (durate dei due run di `f9_timing_v1`) e
+          dalle lunghezze delle dev: T = unità di F11 × (statica + k × per coppia), k ∈ {0, 2, 4, 8} coppie di soglie
+          mobili (costo lineare nelle coppie, ipotesi); con k = 8 si ritrova 1,49 h (controllo).
+        - **Disco:** per modello, quota fissa per fit (file fuori dai residui) e quota per punto di train + test
+          (residui), mediane sui fit del 60/20/20 del passo 5; analisi: dimensione delle due analisi del passo 6,
+          interpolata in k e scalata per numero di fit (638/114).
+        - **Totali e calendario:** 1, 2, 3 esperimenti (ufficiale + 0, 1, 2 livelli di scaler di RQ1b, D-42 aperta;
+          lo scaler entra nel `fit_key`, quindi ogni livello rifà tutti i fit), in serie (lock esclusivo); `stats` e
+          `report` trascurabili. Ore a muro (fit con la colonna × 1,25, più `analyze`), giorni necessari con 24, 16 o
+          10 ore di macchina al giorno, date d'inizio 2026-12-03 e +1, +2, +3 giorni (inizio alle 00:00, ipotesi);
+          margine rispetto al 2026-12-10 (opzione 1 di D-75) e al 2026-12-15 (fine giornata); una riga con un
+          margine dichiarato del 10% sul tempo di fit per rilanci e interruzioni.
+        - **Condizioni:** 24 h al giorno significa PC acceso giorno e notte, schermo acceso, alimentazione
+          «Prestazioni migliori», nessun carico pesante durante i run. Thread come nei fit di F9 (dichiarati).
+        - **Ipotesi e fonti di errore (nel report):** rallentamento a schermo spento non assorbito dalla mediana;
+          tasso per unità costante tra macchine; epoche delle macchine di valutazione diverse da quelle delle dev;
+          5 seed anche per gli AE non addestrati; residui lineari nei punti; una sola misura per sorgente.
+        - **Ordine:** 8a (nota, codice, test, suite) → revisione e commit → run dell'utente → 8c (nota «Fatto», che
+          sostituisce la stima di circa 14 h della sezione F11).
   - **Esecuzione:** fit sequenziali (il lock dello store è esclusivo per tutta la durata di `fit` e `analyze`:
     `src/pipeline/fit.py:372`, `src/pipeline/analyze.py:397`); i run li lancia l'utente.
   - **Dai «Passati a F9» di F8:** `contrasts.csv` invariato (F9 non riusa `scripts/protocol_switch_report.py`); test
