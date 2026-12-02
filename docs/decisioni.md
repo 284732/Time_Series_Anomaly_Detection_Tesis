@@ -346,6 +346,63 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Copertura ridotta, se scelta:** righe assenti per costruzione con un motivo dichiarato (nota del 2026-12-02 su
     D-72, punto C6); VUS-PR solo nelle descrittive con `primary` e `last`.
   - **Documenti:** piano F10 (nota del 2026-12-02); note del 2026-12-02 su D-72 e D-73.
+- **Nota (2026-12-02, F10 passo 1a, il testo sopra resta invariato; utente): implementazione di riferimento e parametri
+  fissati.**
+  - **Riferimento:** TSB-AD (The DATUM Lab), `https://github.com/TheDatumOrg/TSB-AD`, commit
+    `303dffbfc11612995b17b06633f8c9d0ea0e38e5` (2026-10-20), licenza Apache-2.0. VUS-PR = `get_metrics(score, labels,
+    slidingWindow=100, pred=None, version='opt', thre=250)` di `TSB_AD/evaluation/metrics.py` (sha256 `4483a3ee…4c06`),
+    che chiama `generate_curve` → `basic_metricor.RangeAUC_volume_opt` di `TSB_AD/evaluation/basic_metrics.py` (sha256
+    `6996e2ea…40e4`). Ambiente separato `C:\Users\predi\venvs\vus_ref` (Python 3.12.10, numpy 1.26.4, scikit-learn
+    1.5.2; elenco completo in `lock.txt` dell'ambiente), sorgenti in `C:\Users\predi\ref_src\TSB-AD`.
+  - **Parametri fissati:** `slidingWindow` = **L = 100**, `thre` = **250**, `version` = **'opt'**. La nostra
+    implementazione riproduce questa definizione.
+  - **Definizione (letta nel codice, `basic_metrics.py` righe 6-20, 383-398, 559-584, 587-673):** etichette y ∈ {0, 1}ⁿ
+    (intere), score s ∈ ℝⁿ della regione valutata, P = Σy.
+    - **Eventi:** sequenze massimali di 1, [s_k, e_k].
+    - **Soglie (`thre`):** s ordinato in modo decrescente; τ_j = s_ord[⌊i_j⌋] con i_j = `np.linspace(0, n − 1,
+      thre)` troncato a intero, j = 1…250: 250 soglie a ranghi equispaziati, dal massimo (j = 1) al minimo (j = 250,
+      tutti i punti positivi). Predizione pred_j = (s ≥ τ_j); N_pred_j = Σ pred_j ≥ 1.
+    - **Pari merito:** con `≥` tutti i punti uguali alla soglia sono positivi; soglie ripetute danno punti della curva
+      identici e incremento nullo; nessuna rottura dei pari merito. Score costanti: ogni soglia predice tutti i punti.
+    - **Buffer, per ogni w = 0…L (L + 1 valori):** etichette morbide ℓ_w = 1 sugli eventi; dopo ogni evento, per t in
+      [e + 1, e + ⌊w/2⌋], si aggiunge √(1 − (t − e)/w); prima, per t in [s − ⌊w/2⌋, s − 1], si aggiunge √(1 − (s −
+      t)/w); poi il valore è troncato a 1 e la serie tagliata ai bordi. Il buffer è quindi al più ⌊L/2⌋ = 50 punti per
+      lato. Segmenti estesi S_w = [s_k − ⌊w/2⌋, e_k + ⌊w/2⌋], uniti se si sovrappongono, anche di un solo punto (`new_sequence`: separati solo se e_k + ⌊w/2⌋ <
+      s_{k+1} − ⌊w/2⌋).
+    - **Per ogni soglia j:** etichette_j = ℓ_w · pred_j dentro S_w, poi 1 su tutti i punti degli eventi; existence_j =
+      numero di segmenti di S_w con almeno un punto predetto; TP_j = Σ etichette_j · pred_j; N_lab_j = Σ etichette_j
+      (somme sui segmenti estesi con w = L, che contengono tutti i punti con etichetta non nulla); P_new = (P +
+      N_lab_j)/2; recall_j = min(TP_j/P_new, 1); TPR_j = recall_j · existence_j/|S_w|; Prec_j = TP_j/N_pred_j.
+    - **AP per w:** AP_w = Σ_{j=1}^{250} (TPR_j − TPR_{j−1}) · Prec_j, con TPR_0 = 0. Il punto finale (1, 1) non entra;
+      gli incrementi non sono troncati a zero (TPR può non essere monotona).
+    - **VUS-PR** = (1/(L + 1)) · Σ_{w=0}^{L} AP_w.
+  - **`version`:** `'opt'` (predefinita) ricalcola pred_j per ogni w e ogni j (memoria O(n)); `'opt_mem'` precalcola
+    la matrice 250 × n delle predizioni (float64, circa 56 MB con n = 28.000), con le stesse formule. Coincidenza
+    numerica tra le due da verificare sulle fixture.
+  - **Limiti della definizione, da dichiarare:** con 250 soglie a ranghi equispaziati VUS-PR approssima la curva PR (su
+    circa 28.000 punti una soglia ogni circa 112 ranghi); senza eventi (P = 0) la funzione ufficiale si ferma con una
+    divisione per zero (da noi lo impedisce prima `region_without_both_classes`); i prodotti scalari usano `np.dot`,
+    quindi le ultime cifre possono dipendere dalla libreria BLAS.
+  - **Riscontro con VUS 0.0.7 (`TheDatumOrg/VUS`, commit `42b0d13…`) saltato:** il percorso ufficiale
+    (`vus.metrics` → `vus.analysis.robustness_eval` → `vus.utils.metrics.metricor.RangeAUC_volume_opt`) importa a
+    livello di modulo matplotlib, tqdm, statsmodels, arch e pandas (condizione dell'utente: niente dipendenze pesanti).
+    Fatto: la sua `RangeAUC_volume_opt` è una riscrittura vettorizzata (`np.searchsorted`, `np.cumsum`), non un testo
+    identico a quella di TSB-AD; l'equivalenza numerica non è verificata. L'utente ha confermato di non farlo.
+  - **Fixture (2026-12-02, Fatto):** `tests/fixtures/vus_pr_reference.json` (1,97 MB, 17 casi solo sintetici, score
+    float64 esatti), generato da `scripts/vus_reference/make_vus_fixtures.py` nell'ambiente separato (OpenBLAS, 8
+    thread predefiniti).
+    - **Coincidenza `opt` / `opt_mem`:** identiche bit a bit su tutti i 17 casi.
+    - **Controllo di scala:** gli score di `multi_events` moltiplicati per 1e-8 e per 1e8 danno VUS-PR identico bit a
+      bit (0,47786534775849443), come atteso con soglie a ranghi.
+    - **Tempo a muro della versione ufficiale `opt`** (3 ripetizioni): `realistic_28k` (28.000 punti, 25 eventi)
+      10,55 / 15,65 / 15,76 s; `heavy_28k` (28.000 punti, 100 eventi) 77,84 / 80,21 / 79,18 s. Da soli escludono
+      l'uso diretto dell'implementazione ufficiale in `analyze` (circa 8.000–45.000 chiamate per esperimento); il costo
+      della nostra implementazione si misura al passo 1b.
+    - **Diagnostica delle AP per buffer:** la media delle AP_w ricalcolate dalle curve differisce da VUS-PR al più di
+      4,4·10⁻¹⁶ (11 casi su 17, ultime cifre di `np.dot`); il controllo è solo diagnostico, il valore di riferimento è
+      quello di `generate_curve`.
+    - **Da dichiarare:** la prevalenza di `realistic_28k` (12,2%) e di `heavy_28k` (17,4%) è più alta di quella tipica
+      di SMD; i due casi servono alla convalida e al costo, non a imitare una macchina.
 
 ### D-51 · Lista delle 6 macchine di sviluppo — APPROVATA · 2026-11-10
 - **Decisione:**
