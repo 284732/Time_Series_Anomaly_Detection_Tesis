@@ -433,6 +433,22 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     si dichiara come tale. **Regola invariata:** soglia 40 ms (piena) / 225 ms (ridotta); c = mediana su
     `realistic_28k`; vale il peggiore tra un thread e thread predefiniti; **almeno 21 ripetizioni**. Se la seconda
     misura resta sopra 40 ms si applica la copertura ridotta, **senza altre misure**.
+  - **Passo 1b, seconda misura dichiarata (2026-12-02, Fatto; approvata dall'utente):** implementazione ottimizzata
+    nello scratchpad, stessa definizione. Pesi del buffer da una tabella √(1 − d/w) accumulata con `np.add.at` solo
+    sulle posizioni dei buffer, nello stesso ordine del codice ufficiale; segmenti estesi uniti in forma vettoriale con
+    la condizione di `new_sequence`; massimo per segmento con `np.maximum.reduceat`. Interprete `smd_m1`, 21
+    ripetizioni per condizione, tutte contate.
+    - **Scarti con le fixture:** 17 casi su 17 entro atol = 1·10⁻¹²; massimi 4,4·10⁻¹⁶ su VUS-PR e 2,2·10⁻¹⁶ sulle
+      AP per buffer, identici caso per caso a quelli della prima misura; controllo di scala superato bit a bit; score
+      costante conforme alla formula (scarto ≤ 4,2·10⁻¹⁷).
+    - **Tempi:** `realistic_28k` mediana **28,79 ms** (27,03–35,79) a un thread, 27,74 ms (25,97–29,20) con i thread
+      predefiniti; `heavy_28k` 70,14 ms (66,54–79,42) e 69,84 ms (66,32–72,24), solo riportato.
+    - **Esito:** c = 28,79 ms ≤ 40 ms → **copertura piena** (tutte le combinazioni della tabella `free`). Il punto C6
+      della nota del 2026-12-02 su D-72 **non si applica**.
+    - **Costo stimato:** circa 45.000 chiamate per esperimento con la griglia di riferimento del piano F10, quindi
+      circa **0,36 h di `analyze` in più per esperimento** (circa 0,72 h per i due). Il costo cresce con il numero di
+      eventi delle macchine, non con la lunghezza della serie (`heavy_28k`, 100 eventi, costa circa 2,4 volte
+      `realistic_28k`); dipende anche dalla griglia finale di D-42.
 
 ### D-51 · Lista delle 6 macchine di sviluppo — APPROVATA · 2026-11-10
 - **Decisione:**
