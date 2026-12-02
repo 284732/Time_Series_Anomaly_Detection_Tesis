@@ -1625,9 +1625,14 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     `STATS_CODE_VERSION` 4 → 5 al passo 2 (VUS-PR), 3 → 4 al passo 3 e 5 → 6 al passo 5, ciascuno con le sue golden
     rigenerate nello stesso passo; il passo 4 è assorbito nei passi 2 e 3. Motivo: la suite resta verde alla fine di
     ogni passo. Esito del passo 1: copertura piena di VUS-PR (seconda misura, c = 28,79 ms, nota su D-34).
+  - **Scostamento approvato (2026-12-02, passo 3; note del passo 3 su D-43, D-72 e D-73):** il passo 3 tocca solo lo
+    stadio di analisi (`src/pipeline/data_descriptors.py` nuovo, `analyze.py`, `table_schema.py`; `store.py` e
+    `cli status --verify` non elencano le tabelle, invariati); `src/stats/inputs.py`, `plan.py`
+    (`TABLE_DESCRIPTORS`), `descriptors.py` e `rq3.py` passano al passo 5, con un solo aumento 5 → 6. `d_eff` si calcola
+    senza BLAS: il rischio sulle ultime cifre dipendenti dai thread, sotto, non si applica più.
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
-    nella covarianza; thread registrati in `run.json`); golden di F6, F7 e del report da rigenerare in passi separati,
+    nella covarianza; thread registrati in `run.json`; superato dallo scostamento del passo 3); golden di F6, F7 e del report da rigenerare in passi separati,
     ciascuno dopo il suo aumento di versione; registro e config committati e `store/`, `reports_local/` esclusi da git
     (controllo dell'albero pulito).
 

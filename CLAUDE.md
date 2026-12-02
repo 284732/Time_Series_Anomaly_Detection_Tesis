@@ -81,7 +81,8 @@ Stadi (`python -m src.cli <comando>`):
    `split3` canonico, `legacy2` solo per riprodurre lo storico), scaler, finestre (`src/data/windows.py`), `set_seed`, fit, checkpoint e
    residui per sensore (`last`, `mean`, D-33) in `store/fits/<fit_key>/`, con `meta.json` e provenance (D-70).
 2. `analyze <esperimento.yaml> <piano.yaml>` (`src/pipeline/analyze.py`, `analysis_grid.py`): nessun fit; tabelle
-   lunghe `free`, `thr`, `fits` (`table_schema.py`) in `store/runs/<kind>/<esperimento>/analyses/<analysis_id>/`,
+   lunghe `free`, `thr`, `fits` e la tabella per macchina `machines` (descrittori di D-43 dai dati,
+   `data_descriptors.py`; `table_schema.py`) in `store/runs/<kind>/<esperimento>/analyses/<analysis_id>/`,
    più l'export legacy opzionale (`legacy_export.py`, D-72).
 3. `stats` (`src/stats/`) e `report` (`src/reporting/`), D-73.
 4. `status [--verify]` e `clean-tmp` per lo stato e l'integrità dello store.

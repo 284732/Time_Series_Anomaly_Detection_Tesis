@@ -64,6 +64,7 @@ SCENARIOS = ("primary", "test_context")              # D-20, D-32
 MACHINE_ROLES = ("dev", "eval")                      # D-08
 THRESHOLD_POLICIES = ("static_pct", "roll_quantile", "roll_robust_z", "oracle")
 ROLLING_POLICIES = ("roll_quantile", "roll_robust_z")
+D_EFF_STATUSES = ("defined", "undefined_zero_trace")  # nota del passo 3 di F10 su D-43
 
 # Metriche (D-34). VUS-PR aggiunta in F10 passo 2, convalidata con le fixture di TSB-AD (nota su D-34).
 FREE_METRICS = ("ap", "ap_norm", "roc_auc", "ap_over_p", "vus_pr")
@@ -138,8 +139,29 @@ TABLES: Dict[str, Tuple[Column, ...]] = {
         Column("n_nonfinite_cal", "int", nullable=True),
         Column("n_nonfinite_test", "int", nullable=True),
     ),
+    # F10 passo 3 (D-43, nota del passo 3 su D-72): una riga per macchina, descrittori dai dati
+    # (src/pipeline/data_descriptors.py); nessuna colonna preproc (scaler canonico per costruzione).
+    "machines": (
+        Column("analysis_id", "str"),
+        Column("dataset", "str"),
+        Column("machine", "str"),
+        Column("group", "str"),
+        Column("machine_role", "str", levels=MACHINE_ROLES),
+        Column("split_mode", "str", levels=SPLIT_MODES),
+        Column("n_sensors", "int"),
+        Column("n_fit_points", "int"),
+        Column("n_test_cells", "int"),
+        Column("n_out_cells", "int"),
+        Column("q_out", "float"),
+        Column("n_const_fit_sensors", "int"),
+        Column("n_floor_sensors", "int"),
+        Column("trace_cov", "float"),
+        Column("d_eff", "float", nullable=True),
+        Column("d_eff_status", "str", levels=D_EFF_STATUSES),
+    ),
 }
 FITS_NONFINITE = ("nonfinite_loss", "n_nonfinite_cal", "n_nonfinite_test")
+D_EFF_REL_TOL = 1e-12                # arrotondamento delle somme di d_eff: il valore non si corregge mai
 
 _FREE_PK = ("analysis_id", "fit_key", "scenario", "window_time_agg", "sensor_agg", "normalizer", "ts_agg",
             "metric")
@@ -147,6 +169,7 @@ PRIMARY_KEYS: Dict[str, Tuple[str, ...]] = {
     "free": _FREE_PK,
     "thr": _FREE_PK + ("threshold_policy", "threshold_level", "n_past", "pa"),
     "fits": ("fit_key",),
+    "machines": ("analysis_id", "machine"),
 }
 _PANDAS_DTYPE = {"str": object, "int": "int64", "float": "float64", "bool": "bool"}
 
@@ -213,9 +236,38 @@ def _fits_rules(df: pd.DataFrame) -> None:
             raise TableSchemaError(f"fits.{c}: nullo per i fit failed (D-72 C6)")
 
 
+def _machines_rules(df: pd.DataFrame) -> None:
+    """Coerenza dei descrittori di D-43 (nota del passo 3 di F10 su D-72)."""
+    for c in ("n_sensors", "n_fit_points", "n_test_cells"):
+        if (df[c] <= 0).any():
+            raise TableSchemaError(f"machines.{c}: deve essere > 0")
+    if ((df["n_out_cells"] < 0) | (df["n_out_cells"] > df["n_test_cells"])).any():
+        raise TableSchemaError("machines.n_out_cells: fuori da [0, n_test_cells]")
+    if (df["q_out"] != df["n_out_cells"] / df["n_test_cells"]).any():
+        raise TableSchemaError("machines.q_out: deve essere n_out_cells / n_test_cells")
+    if ((df["n_const_fit_sensors"] < 0) | (df["n_const_fit_sensors"] > df["n_floor_sensors"])).any():
+        raise TableSchemaError("machines.n_const_fit_sensors: fuori da [0, n_floor_sensors]")
+    if (df["n_floor_sensors"] > df["n_sensors"]).any():
+        raise TableSchemaError("machines.n_floor_sensors: maggiore di n_sensors")
+    if (df["trace_cov"] < 0).any():
+        raise TableSchemaError("machines.trace_cov: negativa")
+    undefined = df["d_eff_status"] == "undefined_zero_trace"
+    if (undefined != df["d_eff"].isna()).any():
+        raise TableSchemaError("machines.d_eff: nullo se e solo se d_eff_status = 'undefined_zero_trace'")
+    if (undefined != (df["trace_cov"] == 0)).any():
+        raise TableSchemaError("machines.trace_cov: nulla se e solo se d_eff_status = 'undefined_zero_trace'")
+    d = df["d_eff"][~undefined]
+    n = df["n_sensors"][~undefined]
+    if ((d < 1 - D_EFF_REL_TOL) | (d > n * (1 + D_EFF_REL_TOL))).any():
+        raise TableSchemaError(f"machines.d_eff: fuori da [1, n_sensors] (tolleranza relativa {D_EFF_REL_TOL})")
+
+
 def _rules(df: pd.DataFrame, table: str) -> None:
     if table == "fits":
         _fits_rules(df)
+        return
+    if table == "machines":
+        _machines_rules(df)
         return
     native = df["sensor_agg"] == "native"
     if ((native & ((df["window_time_agg"] != "none") | (df["normalizer"] != "none")))

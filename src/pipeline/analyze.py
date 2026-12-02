@@ -13,7 +13,8 @@ esportazione legacy facoltativa (6a) dai residui dello store, identità e pubbli
      l'analisi esiste già;
   4. lock dello store; rilettura dei ``meta.json`` e id definitivo (un ``fit`` concorrente può aver rifatto un fit
      ``failed`` tra il punto 3 e il lock); nuovo controllo; ``begin_run`` (stage ``analyze``, ``plan_sha256``);
-  5. per macchina: label (rilette con verifica degli hash, C13) e geometria; baseline random per seed (tutte le
+  5. per macchina: train, test e label (riletti una volta con verifica degli hash, C13) e geometria; riga della
+     tabella ``machines`` (descrittori di D-43 da train e test, mai le label: ``data_descriptors``, F10 passo 3); baseline random per seed (tutte le
      politiche, V12); per fit la riga di ``fits`` e, se ``complete``, i residui del piano (``analysis_grid.residual_names``:
      ``cal``, ``test`` e, con ``test_context``, ``test_ctx_head``; mai ``es``, D-04) con ``get_residuals`` e il gettone
      del lock (verifica sha256, eventuale rigenerazione), poi score, righe ``free`` e ``thr``;
@@ -49,6 +50,7 @@ from src.evaluation import metrics as mt
 from src.evaluation import scoring
 from src.evaluation import thresholds as th
 from src.pipeline import analysis_grid as ag
+from src.pipeline import data_descriptors as dd
 from src.pipeline import fit as fitmod
 from src.pipeline import residual_cache as rc
 from src.pipeline.store import ANALYSIS_JSON, AnalysisExists, Store, new_run_id
@@ -86,10 +88,16 @@ class LabelsChangedError(ManifestError):
 def _load_labels(manifest, machine: str):
     """Label per le metriche, rilette con verifica degli hash (C13); un file delle label cambiato durante
     l'esecuzione dà ``LabelsChangedError`` con hash atteso e trovato."""
+    return _load_machine(manifest, machine)[2]
+
+
+def _load_machine(manifest, machine: str):
+    """(train, test, label) riletti con verifica degli hash (C13), una sola lettura per macchina (F10 passo 3): le
+    label vanno solo alle metriche, train e test ai descrittori di D-43 (che non ricevono le label)."""
     from src.data.manifest import LABEL_FILE_KIND
     from src.utils.provenance import file_sha256
     try:
-        return manifest.load(machine)[2]
+        return manifest.load(machine)
     except ManifestError:
         rec = manifest.entry(machine).files[LABEL_FILE_KIND]
         found = file_sha256(manifest.root / rec.relpath)
@@ -318,6 +326,7 @@ CONSTANTS = {                                       # C14: registrate in analysi
     "normalizer_min_scale_ratio": scoring.FeatureErrorNormalizer().min_scale_ratio,
     "normalizer_floor_abs": scoring.NORMALIZER_FLOOR_ABS, "top5_k": ag.TOP5_K,
     "false_alarm_points": mt.POINTS_PER_DAY_LABEL,
+    **dd.CONSTANTS,                                 # F10 passo 3: scaler canonico ed ε dei descrittori di D-43
 }
 RANDOM_MODEL = "random_baseline"
 
@@ -329,20 +338,35 @@ def _preproc_id(cfg) -> str:
                                   "clip": None if p.clip is None else list(p.clip)})[:12]
 
 
+def _machines_frame(rows: List[Dict[str, Any]]):
+    """Righe della tabella ``machines`` → DataFrame validato (``d_eff`` nullabile: float64 con NaN)."""
+    import pandas as pd
+    from src.pipeline import table_schema as ts
+    df = pd.DataFrame(rows, columns=list(ts.columns("machines")))
+    for c in ("q_out", "trace_cov", "d_eff"):
+        df[c] = df[c].astype("float64")
+    return ts.validate(df, "machines")
+
+
 def _tables(store: Store, cfg, plan, manifest, machines, segs, tasks, metas, lock, aid, datasets_dir):
-    """Righe free / thr / fits di tutte le macchine; informazioni per analysis.json."""
-    free, thr, fits = [], [], []
+    """Righe free / thr / fits / machines di tutte le macchine; informazioni per analysis.json."""
+    free, thr, fits, mach = [], [], [], []
     scale, native_models = {}, set()
     absent: Dict[str, Dict[str, Dict[str, int]]] = {}              # modello → motivo → tabella → righe (D-74)
     w, step = cfg.windows.window_size, cfg.windows.step
     preproc = _preproc_id(cfg)
     for machine in machines:
-        labels = _load_labels(manifest, machine)                      # rilettura con verifica degli hash (C13)
+        train, test, labels = _load_machine(manifest, machine)        # rilettura con verifica degli hash (C13)
         sg = segs[machine]
         geom = ag.Geometry(w, step, len(sg.cal), sg.n_test, sg.mode)
         base = {"analysis_id": aid, "dataset": cfg.data.dataset, "machine": machine,
                 "group": manifest.group_of(machine), "machine_role": manifest.role_of(machine), "preproc": preproc,
                 "split_mode": cfg.split.mode}
+        # descrittori di D-43: solo train e test (mai le label), scaler canonico fittato sul segmento fit
+        desc = dd.machine_descriptors(train, test, sg, w, step).as_dict()
+        mach.append({k: base[k] for k in ("analysis_id", "dataset", "machine", "group", "machine_role",
+                                          "split_mode")} | desc)
+        del train, test
         for seed in cfg.seeds:
             ident = dict(base, model=RANDOM_MODEL, config_id=RANDOM_MODEL, seed=int(seed), deterministic=False,
                          fit_key=cfgmod.random_baseline_key(cfg, machine, int(seed), manifest.data_version(machine)))
@@ -375,7 +399,8 @@ def _tables(store: Store, cfg, plan, manifest, machines, segs, tasks, metas, loc
                 native_models.add(meta["model"]["name"])
             if fs.scale_counts:
                 scale[task.fit_key] = {f"{wa}/{no}": c for (wa, no), c in sorted(fs.scale_counts.items())}
-    frames = {"free": ag.to_frame(free, "free"), "thr": ag.to_frame(thr, "thr"), "fits": ag.to_frame(fits, "fits")}
+    frames = {"free": ag.to_frame(free, "free"), "thr": ag.to_frame(thr, "thr"), "fits": ag.to_frame(fits, "fits"),
+              "machines": _machines_frame(mach)}
     reasons = {t: dict(sorted(Counter(frames[t]["nan_reason"].dropna()).items())) for t in ("free", "thr")}
     info = {"rows": {t: int(len(df)) for t, df in frames.items()}, "nan_reasons": reasons,
             "native_models": sorted(native_models), "scale_counts": scale, "constants": dict(CONSTANTS),
@@ -428,11 +453,12 @@ def _run(cfg, plan: ap.AnalysisPlan, datasets_dir, repo_root, allow_eval_machine
             recorded = _record_run(store, run, aid, dest, eval_info, threads)
         finally:
             close_run_logging(run.run_dir)
-    _log.info("analisi %s: righe free %d, thr %d, fits %d (failed %d); legacy %s", aid, info["rows"]["free"],
-              info["rows"]["thr"], info["rows"]["fits"], info["failed_fits"],
+    _log.info("analisi %s: righe free %d, thr %d, fits %d (failed %d), machines %d; legacy %s", aid,
+              info["rows"]["free"], info["rows"]["thr"], info["rows"]["fits"], info["failed_fits"],
+              info["rows"]["machines"],
               "no" if legacy is None else legacy["n_rows"])
     counts = {"free": info["rows"]["free"], "thr": info["rows"]["thr"], "fits": info["rows"]["fits"],
-              "failed_fits": info["failed_fits"],
+              "machines": info["rows"]["machines"], "failed_fits": info["failed_fits"],
               "nan_rows": sum(sum(c.values()) for c in info["nan_reasons"].values()),
               "legacy_rows": 0 if legacy is None else legacy["n_rows"],
               "skipped_variants": 0 if legacy is None else len(legacy["skipped_variants"])}

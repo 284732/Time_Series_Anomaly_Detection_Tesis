@@ -46,7 +46,9 @@ from src.utils.schema import ConfigError
 # 2 (F8 passo 4, D-74): livelli per modello (righe del modello di previsione solo window_time_agg = ts_agg = last, le
 # altre assenti e contate in analysis.json, chiave absent_rows); numeri dei modelli esistenti invariati.
 # 3 (F10 passo 2, D-34): metrica vus_pr nella tabella free (una riga in più per combinazione); altre metriche invariate.
-ANALYSIS_CODE_VERSION = 3
+# 4 (F10 passo 3, D-43): tabella machines (descrittori q_out e d_eff dai dati) e costanti dei descrittori in
+# analysis.json; free, thr e fits invariate.
+ANALYSIS_CODE_VERSION = 4
 ANALYSIS_ID_LEN = 12
 
 SCENARIOS = _ts.SCENARIOS

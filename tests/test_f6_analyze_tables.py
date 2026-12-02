@@ -87,7 +87,7 @@ def main_run(env):
     finally:
         mp.undo()
     aj = json.loads((report.analysis_dir / an.ANALYSIS_JSON).read_text(encoding="utf-8"))
-    tables = {t: env["store"].read_table(report.analysis_dir, t) for t in ("free", "thr", "fits")}
+    tables = {t: env["store"].read_table(report.analysis_dir, t) for t in ("free", "thr", "fits", "machines")}
     return report, aj, tables, reads
 
 
@@ -128,7 +128,10 @@ def test_analysis_json_records_native_models_scale_counts_and_constants(env, mai
         assert all(set(c) == {"n_on_floor", "n_zero_raw_scale"} for c in counts.values())
     assert aj["constants"] == {"robust_z_iqr_divisor": 1.349, "robust_z_floor_rel": 0.05, "robust_z_floor_abs": 1e-12,
                                "normalizer_iqr_to_sigma": 1.349, "normalizer_min_scale_ratio": 0.05,
-                               "normalizer_floor_abs": 1e-12, "top5_k": 5, "false_alarm_points": 1440}
+                               "normalizer_floor_abs": 1e-12, "top5_k": 5, "false_alarm_points": 1440,
+                               # F10 passo 3 (nota del passo 3 su D-43): costanti dei descrittori dai dati
+                               "descriptor_scaler_type": "minmax", "descriptor_min_range": 0.02,
+                               "descriptor_clip": None, "q_out_epsilon": 0.05}
     for t in ("free", "thr"):
         assert aj["nan_reasons"][t] == dict(Counter(tables[t]["nan_reason"].dropna()))
 
@@ -247,7 +250,7 @@ def test_regeneration_including_context_residuals(env, main_run, tmp_path):
     spec["paths"]["store_root"] = str(copy_root)
     report = analyze(env, table_plan(), spec=spec)
     assert report.analysis_id == report0.analysis_id
-    for t in ("free", "thr", "fits"):
+    for t in ("free", "thr", "fits", "machines"):
         new = Store(copy_root).read_table(report.analysis_dir, t)
         if t == "fits":
             new, old = new.drop(columns=["fit_sec"]), tables0[t].drop(columns=["fit_sec"])

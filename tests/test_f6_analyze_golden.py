@@ -58,7 +58,8 @@ def golden_plan():
 
 
 IDENTITY_MARKS = {"analysis_id": "<analysis_id>", "lock_sha256": "<lock_sha256>"}
-ID_TABLES = ("free", "thr")                        # tabelle con la colonna analysis_id (fits non la ha)
+ID_TABLES = ("free", "thr", "machines")            # tabelle con la colonna analysis_id (fits non la ha)
+OUTPUT_TABLES = ("free", "thr", "fits", "machines")  # machines: F10 passo 3 (D-43)
 
 
 def _sha(text: str) -> str:
@@ -70,7 +71,7 @@ def output_texts(analysis_dir: Path, store, identity: bool = False) -> dict:
     dall'ambiente sono sostituiti dai segnaposto di ``IDENTITY_MARKS``."""
     aj = json.loads((analysis_dir / "analysis.json").read_text(encoding="utf-8"))
     out = {}
-    for t in ("free", "thr", "fits"):
+    for t in OUTPUT_TABLES:
         df = store.read_table(analysis_dir, t).drop(columns=list(MEASURED_COLUMNS.get(t, ())))
         if identity and t in ID_TABLES:
             ids = set(df["analysis_id"])

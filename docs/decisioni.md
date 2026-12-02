@@ -1854,6 +1854,28 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   approvate con ε = 0,05).
 - **Collegamenti:** D-05, D-20, D-22, D-26, D-40, D-41, D-65, D-72, D-73, D-76.
 - **Documenti:** piano F10 (nota del 2026-12-02).
+- **Nota (2026-12-02, F10 passo 3, il testo sopra resta invariato; utente, sul piano del passo 3 di Claude): forma
+  operativa.**
+  - **Stato con tr C = 0 (C2):** colonna `d_eff_status` della tabella `machines` con i livelli `defined` e
+    `undefined_zero_trace`; `d_eff` è nullo esattamente nel secondo caso, mai un valore di ripiego. Con minmax un sensore
+    costante su fit vale esattamente 0,0 dopo lo scaler ((x − min)·scala = 0), quindi tr C = 0 se e solo se tutti i
+    sensori sono costanti su fit. **Regola di `stats` (passo 5 di F10):** una macchina `undefined_zero_trace` esce solo
+    dalle correlazioni con `d_eff` ed è contata nelle uscite.
+  - **Costanti (C3):** ε = 0,05 e lo scaler canonico (minmax, τ = `min_range` = 0,02, nessun clip) sono costanti del
+    modulo `src/pipeline/data_descriptors.py`, registrate in `analysis.json` (blocco `constants`, D-72 C14); un test le
+    lega a `configs/base.yaml`. Non si leggono dalla config dell'esperimento (per `official_tau0` `min_range` = 0).
+  - **Aritmetica di `q_out`:** z = `SMDScaler.transform(test)` (float32, come lo vedono i modelli); u_j = z del massimo
+    su fit con la stessa trasformazione; cella fuori se z < −ε oppure z > u_j + ε (disuguaglianze strette, confronto in
+    float64). Un valore del test uguale a min o max di fit è dentro per costruzione; il denominatore effettivo dei
+    sensori con range < τ è float32(τ). Regione: `windows.eval_mask(T_test, W, step, "primary", mode)`, la stessa
+    delle metriche.
+  - **Aritmetica di `d_eff` (C4):** punti di fit scalati in float64, centrati; C_ij = Σ_t z_ti·z_tj/(T_fit − 1) per le
+    741 coppie i ≤ j (38·39/2), con prodotto elemento per elemento e `np.sum`, senza BLAS (né `@`, `dot`, `cov`,
+    `einsum`, `linalg`; controllo AST esteso al modulo); ‖C‖²_F = Σ_i C_ii² + 2·Σ_{i<j} C_ij². Il risultato non dipende
+    dal numero di thread. Il rapporto non dipende da ddof; ddof = 1 per fedeltà alla definizione.
+  - **Esperimenti `legacy2` (C5):** righe calcolate sui segmenti dell'esperimento (fit = taglio storico), con la colonna
+    `split_mode`; al passo 5 `stats` accetta i descrittori dai dati solo da `split3`.
+  - **Documenti:** piano F10 (nota del passo 3); note del 2026-12-02 (passo 3) su D-72 e D-73.
 
 ### D-44 · Regole di esclusione (fit fallito, macchina con un solo evento) — APPROVATA · 2026-12-02
 - **Testo della voce APERTA (storico, invariato):**
@@ -2867,6 +2889,20 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     passo 2 se la versione non aumenta (regola della golden, D-72 B12); con un solo aumento la suite resterebbe rossa
     tra il passo 2 e il passo 3. Unire i due passi è scartato (un passo troppo grande da rivedere).
   - **Collegato:** `STATS_CODE_VERSION` 4 → 5 al passo 2 (nota del 2026-12-02 su D-73, passo 2).
+- **Nota (2026-12-02, F10 passo 3, il testo sopra resta invariato; utente): tabella `machines`.**
+  - **Schema** (`src/pipeline/table_schema.py`; chiave primaria (`analysis_id`, `machine`)): `analysis_id`, `dataset`,
+    `machine`, `group`, `machine_role`, `split_mode`; `n_sensors`, `n_fit_points` (> 0); `n_test_cells` (> 0),
+    `n_out_cells` (0 ≤ out ≤ cells); `q_out` = out/cells in [0, 1]; `n_const_fit_sensors` ≤ `n_floor_sensors` ≤
+    `n_sensors`; `trace_cov` ≥ 0; `d_eff` nullo se e solo se `d_eff_status` = `undefined_zero_trace`, altrimenti in
+    [1, `n_sensors`] con tolleranza relativa 1·10⁻¹² (arrotondamento delle somme; il valore non si corregge mai);
+    `d_eff_status` ∈ {`defined`, `undefined_zero_trace`}. Nessuna colonna `preproc`: i descrittori non dipendono dallo
+    scaler dell'esperimento (nota del passo 3 su D-43).
+  - **Calcolo:** funzione pura `src/pipeline/data_descriptors.py::machine_descriptors(train, test, segs, window_size,
+    step)`, senza label; `analyze` legge train e test una sola volta per macchina. Nessuna componente nuova
+    dell'`analysis_id`: i dati entrano con `manifest_sha256` e i fit, codice e costanti con `ANALYSIS_CODE_VERSION`.
+  - **`ANALYSIS_CODE_VERSION` 3 → 4** e golden di F6 rigenerata, che copre anche `machines`.
+  - **Perimetro (C1):** il passo 3 tocca solo lo stadio di analisi; `stats` non legge `machines` fino al passo 5 (nota
+    del passo 3 su D-73). `store.py` e `cli status --verify` non elencano le tabelle (verificato): invariati.
 
 ### D-73 · Stadio di statistica e report (F7) — APPROVATA · 2026-11-16
 - **Decisione** (gli identificativi P1–P15 rimandano al piano F7):
@@ -3710,6 +3746,18 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     riscrittura a versione invariata. Estendere quella regola è scartato (indebolirebbe un controllo).
   - **`REPORT_CODE_VERSION`:** invariata, salvo che il report cambi uscite oltre a quanto segue dagli ingressi (da
     verificare al passo 2).
+- **Nota di revisione (2026-12-02, F10 passo 3, il testo sopra resta invariato; utente): la parte di `stats` passa al
+  passo 5.**
+  - **Cosa cambia:** la lettura della tabella `machines` in `src/stats/inputs.py`, l'estensione di `TABLE_DESCRIPTORS`
+    (`plan.py`), `descriptors.py` e `rq3.py` si fanno al passo 5, con un solo aumento `STATS_CODE_VERSION` 5 → 6. Il
+    passo 3 tocca solo lo stadio di analisi. Sostituisce l'elenco dei file di `stats` del passo 3 nel piano F10.
+  - **Motivo:** se `stats` leggesse `machines` al passo 3, il suo sha256 entrerebbe in `stats.json` e in `stats_id` e la
+    golden di F7 fallirebbe a versione invariata (servirebbero due aumenti).
+  - **Regole del passo 5 già fissate:** macchina `undefined_zero_trace` fuori solo dalle correlazioni con `d_eff` e
+    contata (nota del passo 3 su D-43); descrittori dai dati accettati solo da analisi `split3`.
+  - **Golden di F7 al passo 3:** `stats` non legge `machines`, quindi cambiano solo `analysis_id` e la versione degli
+    ingressi: riscrittura a versione invariata con la regola del 2026-11-20 (forma d'identità uguale); se la forma
+    d'identità cambia, stop.
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con
