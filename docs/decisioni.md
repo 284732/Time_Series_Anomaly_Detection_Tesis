@@ -403,6 +403,36 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
       quello di `generate_curve`.
     - **Da dichiarare:** la prevalenza di `realistic_28k` (12,2%) e di `heavy_28k` (17,4%) è più alta di quella tipica
       di SMD; i due casi servono alla convalida e al costo, non a imitare una macchina.
+  - **Regola di applicazione del criterio del passo 1c (utente, 2026-12-02, fissata prima di qualunque misura del
+    prototipo; scritta in questa nota prima della misura del passo 1b, ma committata dopo, insieme all'esito):** c = **costo mediano per chiamata su `realistic_28k`**, con almeno 5 ripetizioni, misurato in due
+    condizioni, a un thread e con i thread predefiniti; **vale il peggiore dei due**. Soglie invariate: copertura piena
+    se c ≤ 40 ms, ridotta se c ≤ 225 ms, altrimenti stop e riporto. `heavy_28k` si riporta come caso peggiore, senza
+    decidere su di esso. Lo scarto rispetto alle fixture (VUS-PR e 101 AP per buffer, tutti i 17 casi) si riporta per
+    intero; la tolleranza si propone, con la motivazione (D-17), solo dopo aver visto gli scarti; ogni differenza oltre
+    l'arrotondamento si diagnostica, non si tollera.
+  - **Passo 1b, prima misura (2026-12-02, Fatto):** prototipo in numpy nello scratchpad (stessa definizione; TP_j =
+    E_j + B_j con somme cumulative sull'indice della prima soglia che predice ogni punto), interprete `smd_m1` (numpy
+    2.3.4), 21 ripetizioni tutte contate.
+    - **Scarti con le fixture (17 casi):** VUS-PR al più 4,4·10⁻¹⁶ (relativo 5,0·10⁻¹⁶, `short_series`); AP per
+      buffer al più 2,2·10⁻¹⁶; identici nelle due condizioni di thread; causa: ordine delle somme. Controllo di scala
+      superato bit a bit; score costante conforme alla formula AP_w = (P + somma dei pesi di buffer)/n (scarto ≤
+      4,2·10⁻¹⁷).
+    - **Tempi:** `realistic_28k` mediana 42,55 ms (40,98–47,32) a un thread, **47,93 ms** (41,17–59,01) con i thread
+      predefiniti; `heavy_28k` 140,39 ms (130,27–151,47) e 142,98 ms (135,53–233,94).
+    - **Esito secondo la regola:** c = 47,93 ms → **copertura ridotta**.
+    - **Profilo:** il 71% (`realistic_28k`) e l'80% (`heavy_28k`) del tempo è nel calcolo dei pesi del buffer
+      (`sequencing`, copiata dal codice ufficiale: ciclo Python su eventi × 101 valori di w, sulla serie intera);
+      il costo cresce con il numero di eventi, non con n.
+  - **Tolleranza (utente, 2026-12-02, D-17):** **atol = 1·10⁻¹², rtol = 0**, su VUS-PR e su ogni AP per buffer.
+    Motivazione: la nostra implementazione somma in ordine diverso dal riferimento; l'errore di una somma riordinata di
+    k termini è al più circa k·u (u = 1,1·10⁻¹⁶) e B somma fino a circa 10⁴ pesi; valori in [0, 1]; scarto osservato
+    al più 4,4·10⁻¹⁶, circa 2.000 volte sotto.
+  - **Decisione dell'utente (2026-12-02): ottimizzare e rimisurare (seconda misura dichiarata).** Si ottimizza solo
+    l'implementazione (pesi del buffer, massimo per segmento), senza cambiare la definizione; è solo ingegneria, i
+    valori restano quelli della definizione entro la tolleranza. La seconda misura è fatta dopo aver visto la prima e
+    si dichiara come tale. **Regola invariata:** soglia 40 ms (piena) / 225 ms (ridotta); c = mediana su
+    `realistic_28k`; vale il peggiore tra un thread e thread predefiniti; **almeno 21 ripetizioni**. Se la seconda
+    misura resta sopra 40 ms si applica la copertura ridotta, **senza altre misure**.
 
 ### D-51 · Lista delle 6 macchine di sviluppo — APPROVATA · 2026-11-10
 - **Decisione:**
