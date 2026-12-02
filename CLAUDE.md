@@ -141,10 +141,16 @@ sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F10 (con
 (pulizia). Le griglie di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
 `configs/models/`, che si unisce a ogni esperimento (D-41).
 
-**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-01):**
-- **approvate:** D-01…D-26, D-30, D-32, D-33, D-34, D-36…D-41, D-45, D-46, D-50…D-77;
-- **aperte** (sezione D del registro): D-42, D-43, D-44 (servono entro F10; si decidono dopo il report di selezione di
-  F9, da dichiarare; costi per livelli di scaler nella nota del 2026-12-01 su D-42);
+F10 è in corso: piano approvato il 2026-12-02 (nota nella sezione F10 di `piano_operativo.md`, passi 0–9). Due
+esperimenti ufficiali, `official` (τ = 0,02, primario) e `official_tau0` (livello τ = 0 di RQ1b), seed
+[42, 43, 44, 45, 46]; registro dei file congelati `configs/frozen/registry.yaml` (nota del 2026-12-02 su D-09). La
+scadenza del 2026-12-10 non è più vincolante (nota su D-54).
+
+**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-02):**
+- **approvate:** D-01…D-26, D-30, D-32, D-33, D-34, D-36…D-41, D-43, D-44, D-45, D-46, D-50…D-77;
+- **aperte** (sezione D del registro): D-42, solo per livelli delle soglie e `n_past`, griglia di scoring, blocchi,
+  η² principale e livelli di c0 in RQ1a (parte decisa nella nota del 2026-12-02: scaler a 2 livelli, c0 di RQ1b =
+  configurazione selezionata, ruoli dei modelli); serve entro F10;
 - D-31 è sostituita da D-32.
 
 ## 4. Protezione di dataset, risultati e configurazioni storiche

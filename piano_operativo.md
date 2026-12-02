@@ -1557,6 +1557,68 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   (`paths.store_root`, `data.data_dir`) invalida i `config_sha256` dichiarati nel piano statistico.
 - **Completata quando:** piano congelato in un commit (lo fai tu o lo chiedi tu).
 - **Impatto sui risultati:** nessuno.
+- **Nota (2026-12-02): piano di F10 approvato dall'utente** (decisioni D-43 e D-44 approvate; note del 2026-12-02 su
+  D-09, D-34, D-37, D-42, D-54, D-70, D-72, D-73, D-75).
+  - **Contesto:** la scadenza del 2026-12-10 non è più vincolante (nota su D-54); l'opzione 1 di D-75 passa agli
+    sviluppi futuri se F11 non chiude entro quella data.
+  - **Vincoli:** tutto il codice committato prima del congelamento; ordine di congelamento invariato (config degli
+    esperimenti → piano di analisi → piano statistico); nessun run su dati reali; nessuna lettura delle label delle
+    macchine di valutazione. Regola abituale per ogni passo: test prima per gli invarianti, snapshot F1, golden, suite
+    completa, riepilogo, poi stop per la revisione; nessun commit senza richiesta.
+  - **Esperimenti ufficiali (nota su D-42):** `official` (scaler canonico, τ = 0,02, esperimento primario) e
+    `official_tau0` (unica differenza `min_range` = 0, livello di preproc di RQ1b); 22 macchine di valutazione; seed
+    [42, 43, 44, 45, 46] (nota su D-09); 9 modelli (7 selezionati in F9 e 2 AE non addestrati, D-69).
+  - **Passi** (stime in sessioni di lavoro come i passi di F9; totale circa 8,5–11,5):
+    - **0 — registro e piano** (solo documenti; 0,5): questa nota, le voci e le note sopra, `CLAUDE.md` §3.4;
+    - **1 — VUS-PR, misura prima del codice** (1–1,5; nota su D-34): 1a ambiente separato (installazione solo dopo
+      l'approvazione dell'utente), identificazione e lettura dell'implementazione ufficiale, fixture sintetiche con
+      provenance; 1b prototipo in numpy nello scratchpad, confronto con le fixture, costo per chiamata su serie di
+      circa 28.000 punti; 1c copertura secondo il criterio fissato (piena se c ≤ 40 ms, ridotta se c ≤ 225 ms,
+      altrimenti stop e riporto);
+    - **2 — VUS-PR nel codice** (1; strutturale, formato delle tabelle): `src/evaluation/metrics.py`,
+      `src/pipeline/table_schema.py` (`FREE_METRICS`); con la copertura ridotta anche `analysis_grid.py` e `analyze.py`
+      (`absent_rows`, nota su D-72 C6); test con le fixture; `tests/test_table_schema.py:105` e
+      `tests/test_f7_plan.py:677` aggiornati (oggi usano `vus_pr` come metrica non valida);
+    - **3 — descrittori di D-43 in `analyze`** (1,5; strutturale, tabella nuova `machines`, nota su D-72):
+      `src/pipeline/data_descriptors.py` (nuovo), `analyze.py`, `table_schema.py`, `store.py` e `cli.py status
+      --verify` se elencano le tabelle; `src/stats/inputs.py`, `descriptors.py`, `plan.py` (`TABLE_DESCRIPTORS`),
+      `rq3.py`; test scritti per primi: scaler solo su fit, nessuna label, es e cal senza effetto, il test cambia solo
+      `q_out`, determinismo, prove di difetto;
+    - **4 — `ANALYSIS_CODE_VERSION` 2 → 3** (0,25): un solo aumento per i passi 2 e 3; golden di F6
+      (`tests/golden/analyze_synth.json`) rigenerata; attesi invariati, da verificare: `legacy_synth.json`, snapshot
+      F1, golden dei residui, `fit_key`;
+    - **5 — `stats`: c0 con opzione B e quattro descrittori** (1–1,5; strutturale, schema del piano, nota su D-73):
+      `plan.py` (`_references`, controllo delle baseline anche in `tau_reference`), `rq1.py` (righe di c0 composte),
+      `ranking.py` (c0 come tabella propria), `descriptors.py` e `rq3.py` (4 descrittori, matrice 4 × 4);
+      `STATS_CODE_VERSION` 4 → 5 e golden di F7 rigenerate; `REPORT_CODE_VERSION` 1 → 2 se cambiano le uscite del
+      report (da verificare);
+    - **6 — `kind: official`** (1,5–2; strutturale, flusso degli stadi e file di config nuovo): sblocco dei tre
+      stadi (`src/pipeline/fit.py:243-244`, `src/pipeline/analyze.py:151-152`, `src/stats/run.py:257-258`); registro
+      dei file congelati `configs/frozen/registry.yaml` letto da `src/utils/frozen.py` (nuovo) e verificato all'avvio
+      di `fit`, `analyze` e `stats` (nota su D-09, C5); macchine dev rifiutate in `fit` e `analyze`, `machine_role:
+      eval` obbligatorio in `stats`; `--allow-eval-machines` rifiutato; percorsi assoluti rifiutati
+      (`paths.store_root`, `data.data_dir`); appaiamento obbligatorio di ogni AE con il suo `*_untrained`; divieto di
+      riuso dei fit esplorativi (nota su D-70); un test per protezione con prove di difetto; `fit_key` e snapshot F1
+      invariati (`FIT_CODE_VERSION` invariata);
+    - **7 — config ufficiali** (0,5–1): `scripts/make_official_experiments.py` genera da `configs/tuning/selected.yaml`
+      `configs/experiments/official/official.yaml` e `official_tau0.yaml` (solo nomi delle macchine, nessuna label);
+      `tests/test_f10_official_configs.py`: file uguali all'uscita del generatore, parametri e `config_id` uguali a
+      `selected.yaml` (AE non addestrati compresi), 5 seed, nessuna macchina dev, percorsi relativi, `fit_payload` dei
+      due esperimenti identici salvo `preprocessing` (D-73 P6 (ii));
+    - **8 — resto di D-42 e piani** (1–1,5): proposta a parte (soglie e `n_past` con il costo di 0,125 h per coppia
+      mobile e per esperimento, griglia di scoring, blocchi, η² principale, livelli di c0 in RQ1a); dopo
+      l'approvazione, bozze di `configs/analysis/official.yaml` e `configs/stats/official.yaml`; test del piano
+      statistico contro `selected.yaml` (riferimento, famiglia, baseline, mappa c0 di RQ1b); prova completa
+      fit → analyze → stats → report su dati sintetici con piani della stessa struttura e `kind: official`, in
+      `tmp_path`, per scoprire prima del congelamento i livelli dichiarati assenti;
+    - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel
+      registro dei file congelati e nella sezione di `docs/decisioni.md`; `complete: true` all'ultimo commit; dopo il
+      congelamento `configs/base.yaml` non si tocca più.
+  - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
+    di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
+    nella covarianza; thread registrati in `run.json`); golden di F6, F7 e del report da rigenerare in passi separati,
+    ciascuno dopo il suo aumento di versione; registro e config committati e `store/`, `reports_local/` esclusi da git
+    (controllo dell'albero pulito).
 
 ### F11 — Run ufficiali (esperimenti ufficiali, li lanci tu)
 - **Obiettivo:** risultati della tesi sulle 22 macchine di valutazione.
@@ -1570,6 +1632,10 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   25–30 GB liberi. *(rev. 2026-12-01: prima «circa 14 h a muro e circa 7–8 GB per esperimento, con le architetture
   storiche (dai costi di V1 di F8); si rifà al passo 8 di F9 con le configurazioni selezionate»; rev. 2026-11-26:
   prima «circa 6 ore di CPU per i fit».)*
+- **Nota (2026-12-02, piano F10):** gli esperimenti sono 2 (`official` e `official_tau0`, nota del 2026-12-02 su
+  D-42), in serie: circa 26,1 h con k = 8 coppie mobili e fit × 1,25 (28,4 h con il 10% di margine sul fit), più il
+  costo di VUS-PR in `analyze` (passo 1 di F10); circa 13,8 GB di fit. Il costo delle soglie mobili è circa 0,125 h per
+  coppia e per esperimento.
 - **Completata quando:** IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 sono generati dal piano congelato e da un commit noto; il registro è aggiornato.
 - **Rischi:** un fit fallito si gestisce secondo la regola di esclusione congelata, non decidendo dopo.
 - **Impatto sui risultati:** sono i risultati.
@@ -1602,7 +1668,8 @@ Vincoli aggiuntivi: F3 richiede D-51 (D-31 è sostituita da D-32); F7 richiede D
 
 - **Si può interrompere in qualunque punto:** fino a M1 nessun risultato cambia e la pipeline storica resta intatta. Ogni fase è un branch e un commit separato, su tua richiesta.
 - **`CLAUDE.md` va aggiornato tre volte:** in F0 (riconciliazione, D-02), dopo M1 (la nuova pipeline diventa quella di riferimento) e dopo F8 (il protocollo canonico cambia). Ogni nuova decisione si registra prima in `docs/decisioni.md`. *(2026-11-25: fatti tutti e tre; il terzo alla chiusura di F8.)*
-- **Stato (2026-11-26):** F0–F7, M1 e F8 chiuse; F9 in corso (piano approvato il 2026-11-26).
+- **Stato (2026-12-02):** F0–F9 e M1 chiuse; F10 in corso (piano approvato il 2026-12-02). *(Prima: «Stato
+  (2026-11-26): F0–F7, M1 e F8 chiuse; F9 in corso (piano approvato il 2026-11-26).»)*
 - **Dimensioni relative:** F1, F4 e F6 sono le fasi più delicate; F2 e F7 sono le più lunghe da scrivere ma le meno rischiose; F3 e F5 stanno nel mezzo.
 
 ## Cosa serve per partire

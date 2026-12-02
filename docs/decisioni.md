@@ -46,6 +46,14 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-20, su raccomandazione di Claude Project.
 - **Collegamenti:** D-45, D-75.
 - **Documenti:** piano F8 (ordine dei passi 0–7), F9–F11.
+- **Nota di revisione (2026-12-02, F10, il testo sopra resta invariato; utente):** l'obiettivo di chiusura «nella prima
+  metà di dicembre 2026» e la scadenza del 2026-12-10 **non sono più vincolanti**: si privilegia la qualità dei
+  risultati anche se si sfora di qualche giorno. La consegna della tesi entro il **2027-01-31** resta invariata.
+  - **Conseguenza per D-75:** se F11 non è chiusa entro il 2026-12-10, l'opzione 1 (modello recente) passa agli
+    sviluppi futuri, come già previsto da D-75 («senza riaprire la decisione»). Con il piano F10 del 2026-12-02 (circa
+    8,5–11,5 sessioni prima del congelamento, più circa 26–28 h di calcolo per i due esperimenti di F11) è il caso
+    atteso.
+  - **Documenti:** piano F10 (nota del 2026-12-02).
 
 ---
 
@@ -130,6 +138,25 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   `configs/experiments/official.yaml` (seed, modelli e iperparametri selezionati in F9, preprocessing, macchine) si
   scrive e si congela in F10 con il suo hash nel registro; F11 la esegue soltanto. Ordine di congelamento: config
   dell'esperimento → piano di analisi → piano statistico (che dichiara gli hash dei primi due, D-73 P6).
+- **Nota (2026-12-02, F10, il testo sopra resta invariato; utente, sul piano di F10 di Claude):**
+  - **Valori dei seed:** `experiment.seeds` = **[42, 43, 44, 45, 46]** in entrambi gli esperimenti ufficiali (`official`
+    e `official_tau0`, nota del 2026-12-02 su D-42), per tutti i modelli con seed: AE addestrati, modello di previsione
+    e AE non addestrati (D-69). I modelli deterministici girano una volta, con il seed 42 (`experiment.seeds[0]`).
+    - **Da dichiarare:** D-09 fissava il numero (5), non i valori; 42, 43 e 44 sono anche i seed del tuning (D-41), su
+      macchine diverse (le 6 dev).
+    - **Garanzia:** lo schema chiede solo una lista non vuota senza duplicati (`src/utils/schema.py:362-367`); i 5
+      seed sono garantiti dall'hash della config congelata e da un test sulle config ufficiali (passo 7 di F10).
+  - **C5, «hash nel registro»:** il registro è un file nuovo e versionato, **`configs/frozen/registry.yaml`**, con:
+    - per ogni esperimento ufficiale: percorso della config, `config_sha256`, percorso del piano di analisi,
+      `plan_sha256`;
+    - il piano statistico: percorso e `stats_plan_sha256`;
+    - `complete: true`, scritto solo all'ultimo commit di F10.
+
+    Ogni stadio `official` (`fit`, `analyze`, `stats`) si rifiuta se il registro manca, se non è `complete` o se
+    l'hash del suo file (e di quelli che dichiara) non coincide. Il registro non entra in nessun hash. Le stesse voci si
+    riportano in una sezione di questo registro alla chiusura di F10. Vale anche per la stessa formula di
+    `piano_operativo.md`, sezione F10. Alternative scartate: `store/registry.csv` (registra i run, non i piani
+    congelati); solo questo documento (testo libero, non controllabile dal codice).
 
 ### D-10 · OC-SVM, Isolation Forest, VAE — APPROVATA · 2026-11-09
 - **Decisione:** restano nel registro dei modelli e nei test; sono esclusi dai run ufficiali e dal tuning.
@@ -299,6 +326,26 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   ogni 1.440 punti» e del ritardo di rilevamento, la formula unica dell'F1, le righe prodotte per ogni politica di
   soglia e le celle 2×2 sono in D-72 (C2, C3, C4, V10). La dicitura «FA/giorno» della proposta (§5.1, §9, §12 Fase 4)
   non si usa: vale la nota sopra («ogni 1.440 punti»).
+- **Nota (2026-12-02, F10, il testo sopra resta invariato; utente, sul piano di F10 di Claude): VUS-PR.**
+  - **Quando e ruolo:** si implementa prima del congelamento di F10 e si calcola nei run ufficiali come metrica
+    **secondaria solo descrittiva**; la metrica di RQ2 resta `ap_norm` (D-07; `src/stats/plan.py:476-478` la impone con
+    `kind: official`).
+  - **Parametri fissati prima di qualunque dato:** lunghezza del buffer **L = 100** (= W), fissa e dichiarata; nessun
+    parametro stimato dal test (niente stima automatica della periodicità sulla serie).
+  - **Implementazione ufficiale:** si identifica e si legge in un **ambiente separato** (venv fuori dal repository,
+    installato solo dopo l'approvazione dell'utente), con versione o commit registrati; i dettagli (definizione, soglie,
+    buffer, pari merito) si verificano lì e non si riportano a memoria.
+  - **Fixture solo sintetiche**, calcolate una volta con l'implementazione ufficiale e salvate con la provenance;
+    implementazione del progetto in numpy, senza nuove dipendenze (D-18); tolleranza rispetto alle fixture motivata
+    dopo la diagnosi delle differenze (D-17).
+  - **Costo prima del codice (passo 1 di F10):** costo per chiamata c misurato con un prototipo su serie sintetiche di
+    circa 28.000 punti. **Criterio, fissato prima della misura:** copertura piena (tutte le combinazioni della tabella
+    `free`, circa 45.000 chiamate per esperimento con la griglia di riferimento del piano F10) se c ≤ 40 ms (aggiunta
+    ≤ circa 0,5 h); copertura ridotta (solo scenario `primary` e `ts_agg` = `last`, circa 8.000 chiamate) se
+    c ≤ 225 ms; altrimenti ci si ferma e si riporta. I conteggi dipendono dalla griglia finale di D-42.
+  - **Copertura ridotta, se scelta:** righe assenti per costruzione con un motivo dichiarato (nota del 2026-12-02 su
+    D-72, punto C6); VUS-PR solo nelle descrittive con `primary` e `last`.
+  - **Documenti:** piano F10 (nota del 2026-12-02); note del 2026-12-02 su D-72 e D-73.
 
 ### D-51 · Lista delle 6 macchine di sviluppo — APPROVATA · 2026-11-10
 - **Decisione:**
@@ -846,6 +893,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-20, su raccomandazione di Claude Project.
 - **Collegamenti:** D-10, D-36, D-41, D-54, D-71.
 - **Documenti:** piano F8 (nota del 2026-11-20), F11.
+- **Nota (2026-12-02, il testo sopra resta invariato):** la scadenza del 2026-12-10 non vincola più il progetto (nota
+  di revisione del 2026-12-02 su D-54), ma resta la condizione dell'opzione 1: se F11 non è chiusa entro il
+  2026-12-10, l'opzione 1 va tra gli sviluppi futuri, senza riaprire questa decisione. È il caso atteso con il piano
+  F10 del 2026-12-02.
 
 ### D-38 · `train_step` — APPROVATA · 2026-11-24
 - **Testo della voce APERTA (storico, invariato):**
@@ -1089,6 +1140,9 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-06, D-36, D-40, D-41, D-71, D-73.
 - **Documenti:** piano F9 (nota del 2026-11-26), F10.
+- **Nota di rimando (2026-12-02, F10, il testo sopra resta invariato; utente):** ruolo della PCA puntuale fissato:
+  **baseline descrittiva** (`descriptive_baselines` e riga di `rq2.baselines`), quindi fuori dai blocchi di RQ1a,
+  RQ1b e RQ4 (vincolo del codice sopra). Nota del 2026-12-02 su D-42.
 
 ### D-41 · Budget di tuning — APPROVATA · 2026-11-26
 - **Testo della voce APERTA (storico, invariato):**
@@ -1629,6 +1683,149 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-39, D-41.
 - **Documenti:** piano F9 (nota del 2026-11-26).
+
+### D-43 · Descrittori per RQ3 (massimo 4) e ipotesi — APPROVATA · 2026-12-02
+- **Testo della voce APERTA (storico, invariato):**
+  - **Nota (2026-11-16, F7, la voce resta APERTA):** F7 implementa Spearman con IC bootstrap e l'interfaccia dei
+    descrittori, ma solo con quelli ricavabili dalle tabelle (`prevalence`, `n_events` dello scenario `primary`);
+    i descrittori che richiedono i dati (deriva, quota fuori range, rango PCA) attendono questa voce (D-73 P9).
+  - **Nota (2026-11-26, F9, la voce resta APERTA):** la voce si deciderà dopo aver visto le prestazioni per modello
+    sulle 6 macchine dev nel report di selezione di F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da
+    dichiarare nella tesi.
+- **Decisione:** quattro descrittori per macchina; **ipotesi senza direzione** (nessun segno atteso dichiarato per
+  nessuna coppia descrittore–Δ).
+  1. **`prevalence`:** prevalenza delle anomalie nella regione valutata dello scenario `primary` del test, dalle tabelle
+     (D-73 P9, già implementato in `src/stats/descriptors.py`);
+  2. **`n_events`:** numero di eventi nella stessa regione, dalle tabelle (idem);
+  3. **`q_out`, quota di dati del test fuori dal range di fit:** quota di celle (istante × sensore) della regione
+     valutata dello scenario `primary` del test (maschera di D-20 e D-22: primi e ultimi W−1 punti esclusi) con
+     valore grezzo x fuori da [min_fit,j − ε·d_j, max_fit,j + ε·d_j], dove:
+     - min_fit,j e max_fit,j sono minimo e massimo del sensore j sul segmento fit di `split3` (D-05);
+     - d_j = max(max_fit,j − min_fit,j, τ) è il denominatore dello **scaler canonico** (minmax su fit, τ = 0,02;
+       D-40, D-65); in unità scalate z = (x − min_fit,j)/d_j la condizione è z < −ε oppure z > (max_fit,j −
+       min_fit,j)/d_j + ε;
+     - **ε = 0,05**;
+     - si conta per celle e non per istanti: la quota di istanti con almeno un sensore fuori range
+       (`SMDScaler.out_of_range_fraction`, `src/preprocessing/scaler.py:90-93`) satura con 38 sensori;
+     - si usa lo scaler canonico **anche per l'esperimento `official_tau0`** (livello τ = 0 di RQ1b, nota del
+       2026-12-02 su D-42): il descrittore è uno solo per macchina; RQ3 legge comunque solo l'esperimento primario;
+     - l'aritmetica esatta (tipo dei denominatori, come in `SMDScaler`) si fissa con un test al passo 3 di F10;
+  4. **`d_eff`, dimensione effettiva dei dati di fit, calcolata dai dati e non dal modello:** rapporto di
+     partecipazione PR = (Σλ)²/Σλ² = (tr C)²/‖C‖²_F, con C la matrice di covarianza (ddof = 1) dei punti del segmento
+     fit (T_fit × 38, punti e non finestre) dopo lo scaler canonico; valore continuo in [1, 38]; nessuna
+     decomposizione agli autovalori; i sensori costanti su fit contribuiscono zero. Il caso tr C = 0 (tutti i sensori
+     costanti) è uno stato esplicito da fissare al passo 3 di F10, mai un ripiego silenzioso.
+- **Dati usati:** nessuna label per `q_out` e `d_eff`; lo scaler si fitta solo su fit; il test entra solo in `q_out`,
+  senza label; es e cal non entrano. Per D-26 i valori grezzi di SMD sono già in [0, 1] su train+test: `q_out` misura lo
+  scostamento del test dal segmento fit, non dall'intervallo assoluto.
+- **Dove si calcolano:** `q_out` e `d_eff` nello stadio di analisi, in una tabella per macchina (`machines`); `stats`
+  la legge senza toccare dati né BLAS (note del 2026-12-02 su D-72 e D-73). `prevalence` e `n_events` restano dalle
+  tabelle `free`.
+- **Molteplicità (esplorativa, D-73 nota del passo 9):** 3 membri della famiglia × 4 descrittori = 12 correlazioni,
+  nessuna correzione; il numero si scrive nelle uscite; si riportano anche le correlazioni tra i descrittori (matrice
+  4 × 4).
+- **Da dichiarare (nella tesi):**
+  - il k effettivo della PCA (`fits.n_components`) è già stato visto sulle 6 macchine dev in F9 (report di selezione,
+    budget effettivo della PCA, nota «Fatto» del 2026-11-30 su D-41): `d_eff` è calcolato dai dati e non dal modello,
+    ma descrive la stessa struttura di varianza;
+  - i descrittori sono stati scelti dopo il report di selezione di F9 (nota del 2026-11-26 sopra);
+  - potenza di RQ3 (avvertenza del passo 9 di F7: |ρ_W| < circa 0,4 avrà tipicamente un IC che comprende 0).
+- **Motivazione:** `q_out` e `d_eff` sono proprietà delle macchine ricavabili senza label, legate a due meccanismi
+  plausibili del vantaggio di un modello sull'altro (dati del test fuori dal supporto di fit; complessità della
+  struttura lineare dei dati); il rapporto di partecipazione è continuo (meno pari merito nei ranghi di Spearman di un
+  k intero a soglia) e non dipende da una soglia di varianza spiegata. ε = 0,05 evita di contare escursioni
+  trascurabili.
+- **Approvazione:** utente, 2026-12-02, sul piano di F10 di Claude (definizioni operative proposte da Claude e
+  approvate con ε = 0,05).
+- **Collegamenti:** D-05, D-20, D-22, D-26, D-40, D-41, D-65, D-72, D-73, D-76.
+- **Documenti:** piano F10 (nota del 2026-12-02).
+
+### D-44 · Regole di esclusione (fit fallito, macchina con un solo evento) — APPROVATA · 2026-12-02
+- **Testo della voce APERTA (storico, invariato):**
+  - **Nota (2026-11-12, F5, la voce resta APERTA):** lo stadio di fit registra senza escludere: un fit con loss non
+    finita resta `complete` con `nonfinite_loss: true`, e per ogni residuo si registra `n_nonfinite`; un errore di
+    modello dà `status: failed`; un run interrotto dà la riga di registro `interrupted`, distinta da `failed` (D-70).
+    Le tre situazioni restano distinguibili per la regola che si deciderà qui.
+  - **Nota (2026-11-12, F6, la voce resta APERTA):** lo stadio di analisi non esclude nulla (D-72):
+    - la tabella `fits` riporta `status`, `nonfinite_loss`, `n_nonfinite_cal` e `n_nonfinite_test` (D-72 C6), così la
+      regola si può applicare leggendo solo le tabelle: un non finito in cal compromette normalizer e soglia per tutto
+      il test, uno nel test solo alcuni punti;
+    - un fit `failed` compare solo in `fits`, senza righe di metriche;
+    - una metrica non calcolabile (score non finiti nella maschera, regione senza positivi o senza negativi) dà una
+      riga con `value` NaN, contata in `analysis.json`; la pipeline storica in quel caso saltava la variante, e solo
+      l'esportazione legacy replica il salto (D-72 C12).
+  - **Nota (2026-11-13, F6 passo 5, la voce resta APERTA):** con un solo `inf` nei residui di cal il normalizer
+    robusto dà centro e scala finiti (mediana e quartili lo assorbono), lo storico no (media e deviazione standard non
+    finite). Un confronto tra normalizer su fit con `n_nonfinite_cal` > 0 mescolerebbe la robustezza dello stimatore
+    con il trattamento dei non finiti: **D-44 va decisa prima della lettura di RQ1b.**
+  - **Nota (2026-11-16, F7, la voce resta APERTA):** forma operativa approvata in D-73 P8 (ordine fisso stato del fit
+    → non finiti del fit → `nan_reason` → eventi sullo scenario `primary`; azioni `error`, `exclude_fit`,
+    `exclude_machine_pair`, `keep`; nessun default; `exclude_fit` solo con sensibilità `exclude_machine_pair`).
+    Restano da decidere i valori, cioè quale azione per ogni caso e la soglia sul numero di eventi.
+  - **Nota (2026-11-17, D-76, la voce resta APERTA):** le azioni che tolgono macchine intere (`exclude_machine_pair`,
+    e `exclude_fit` per i modelli deterministici) riducono la possibilità di calcolare RQ2. Con il minimo a 5 macchine
+    per gruppo (D-76), il gruppo da 6 delle macchine di valutazione ne può perdere una sola. Da considerare quando si
+    fissano i valori di questa voce.
+  - **Nota (2026-11-26, F9, la voce resta APERTA):**
+    - la voce si deciderà dopo aver visto le prestazioni per modello sulle 6 macchine dev nel report di selezione di
+      F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare nella tesi;
+    - la regola su fit falliti e AP NaN della selezione di F9 (D-41) vale solo per F9 e non anticipa questa voce.
+- **Decisione (valori del blocco `exclusions` del piano statistico, D-73 P8):**
+
+  | caso | azione |
+  |---|---|
+  | `failed_fit` | `exclude_fit` |
+  | `nonfinite_loss` | `exclude_fit` |
+  | `nonfinite_cal` | `exclude_fit` |
+  | `nonfinite_test` | `keep` |
+  | `nan_rows.nonfinite_residual_cal` | `exclude_fit` |
+  | `nan_rows.nonfinite_residual_test` | `exclude_fit` |
+  | `nan_rows.nonfinite_residual_test_ctx_head` | `exclude_machine_pair` |
+  | `nan_rows.region_without_both_classes` | `exclude_machine_pair` |
+  | `nan_rows.projection_nan_cal` | `error` |
+  | `nan_rows.projection_nan_test` | `error` |
+  | `nan_rows.nonfinite_score` | `error` |
+  | `min_events` | n = 1, `exclude_machine_pair` |
+  | `exclude_fit_sensitivity` | `true` (sensibilità con ogni `exclude_fit` trasformato in `exclude_machine_pair`) |
+
+  - **Run interrotto** (riga di registro `interrupted`, D-70): non è un caso di esclusione; **si rilancia** (regola di
+    procedura); i fit completi si riusano, quelli mancanti si rifanno.
+- **Come si leggono le regole (fatti del codice, `src/stats/filters.py`):**
+  - con `nonfinite_test: keep` il fit supera il passo 2; le sue righe NaN sono poi trattate al passo 3 dalla regola
+    del loro `nan_reason`: `nonfinite_residual_test` → `exclude_fit`; `nonfinite_residual_test_ctx_head` →
+    `exclude_machine_pair`, limitato alle unità che usano la cella (blocchi di RQ1a con lo scenario `test_context`);
+  - `n_nonfinite_test` della tabella `fits` somma i residui di `test` e `test_ctx_head`
+    (`src/pipeline/analysis_grid.py:470`); con `keep` un fit con non finiti solo nel contesto non esce dalle unità che
+    non usano `test_context` (RQ2 compresa);
+  - `region_without_both_classes` dipende solo da label e maschera, quindi è una proprietà della macchina e dello
+    scenario, come `min_events`: stessa azione;
+  - `projection_nan_*` e `nonfinite_score` sono difese: dalla lettura del codice non sono raggiungibili con le
+    finestre già controllate (`_check_windows`, pavimento dei normalizer). Se compaiono, `stats` si ferma (codice 2) e
+    il caso richiede una nuova voce.
+- **Da dichiarare (nella tesi):**
+  - con `min_events` n = 1 le macchine con **un solo evento restano** nell'analisi; escono solo quelle senza eventi
+    nella regione valutata dello scenario `primary`;
+  - `exclude_fit` su un modello deterministico (per esempio `pca`, riferimento di RQ2) toglie l'unico fit, quindi la
+    macchina esce da RQ2 per tutti i membri della famiglia (`rq2_missing_delta`, `src/stats/bootstrap.py:184-189`); con
+    il minimo di 5 macchine per gruppo (D-76) il gruppo da 6 ne può perdere una sola, altrimenti RQ2 è «non
+    calcolabile»;
+  - `exclude_fit` può introdurre un bias di selezione se i fallimenti dipendono dal modello: si riportano
+    `n_seeds_used` e la sensibilità `exclude_machine_pair` accanto (D-73 P8).
+- **Motivazione:** i casi di fit (fallimento, loss non finita, residui di cal non finiti) riguardano un fit e non la
+  macchina: `exclude_fit` conserva la macchina per gli altri modelli e per gli altri seed, e la sensibilità obbligatoria
+  mostra l'effetto della scelta più severa; i casi che dipendono dalla macchina (regione senza le due classi, nessun
+  evento) tolgono la macchina dall'unità; le etichette difensive fermano il run invece di produrre un esito.
+- **Approvazione:** utente, 2026-12-02 (valori decisi dall'utente sulla verifica (c) di F10).
+- **Collegamenti:** D-04, D-20, D-70, D-72, D-73, D-76.
+- **Documenti:** piano F10 (nota del 2026-12-02).
+- **Nota (2026-12-02, fatto verificato; il testo sopra resta invariato, il codice non cambia):** la premessa della nota
+  del 2026-11-12 (F6) «un non finito nel test compromette solo alcuni punti» non corrisponde al codice attuale. Prima
+  della proiezione `_check_windows` (`src/pipeline/analysis_grid.py:148-155`), chiamata per cal e test
+  (`:172-173`) e, con `test_context`, per `test_ctx_head` (`:174-175`), solleva `ResidualNonFiniteError` per
+  **qualunque** score di finestra non finito; la combinazione intera (terna di scoring, scenario e `ts_agg`: tutte le
+  righe `free` e `thr`) ha allora `value` NaN con `nan_reason` `nonfinite_residual_test` (o `_cal`, `_test_ctx_head`;
+  `metric_rows`, `:372-430`). Quindi `keep` su `nonfinite_test` non conserva valori del fit nelle combinazioni toccate:
+  decide la regola `nan_rows.nonfinite_residual_test`.
 
 ---
 
@@ -2235,6 +2432,16 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - Il test sulla ricostruzione di `WindowSet.starts` / `ends` dai record di `meta.json` (C9) è stato aggiunto alla
     chiusura (`tests/test_f5_regenerate.py`).
   - Approvazione: utente, 2026-11-12 (piano F5, passo 7).
+- **Nota (2026-12-02, F10, il testo sopra resta invariato; utente, sul piano di F10 di Claude): riuso dei fit nei run
+  `official`.**
+  - **Divieto:** un `fit` con `kind: official` rifiuta di riusare un fit dello store il cui `meta.json` ha
+    `created_by.kind` diverso da `official` (campo scritto da `src/pipeline/fit.py:407`), con l'elenco dei fit
+    trovati. Restano ammessi la ripresa dopo un'interruzione e il rifacimento di un fit `failed` dentro i run official.
+  - **Motivo:** i fit ufficiali devono provenire da run ufficiali, con albero pulito e file congelati verificati;
+    atteso zero casi (nessun fit reale sulle macchine di valutazione, D-08).
+  - **Identità:** `created_by` è fuori da ogni hash (`META_EXCLUDED`, `src/pipeline/fit.py:143`): `fit_key` e
+    `FIT_CODE_VERSION` invariati.
+  - **Realizzazione:** passo 6 di F10, con le altre protezioni dei run ufficiali (piano F10, nota del 2026-12-02).
 
 ### D-72 · Stadio di analisi (F6) — APPROVATA · 2026-11-12
 - **Decisione** (gli identificativi C1–C15, V10–V13 e A/B rimandano al piano F6 e alle modifiche dell'utente):
@@ -2519,6 +2726,24 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     `run.json` uguale a `provenance.thread_info()` e agli stessi campi di `provenance.environment()` nello stesso
     processo; riga INFO in `run.log` anche per un run fallito; tabelle e `analysis_id` dell'analisi sintetica uguali al
     golden di F6 (test esistente, rieseguito).
+- **Nota di revisione (2026-12-02, F10, il testo sopra resta invariato; utente, sul piano di F10 di Claude):**
+  - **C2, tabella nuova `machines`:** lo stadio di analisi produce, oltre a `free`, `thr` e `fits`, una tabella con una
+    riga per macchina e i descrittori di D-43 ricavati dai dati: `q_out` e `d_eff`. Per calcolarli `analyze` legge
+    train e test della macchina (non le label), ricostruisce i segmenti con le stesse funzioni dello stadio di fit
+    (`src/data/segments.py`) e fitta lo scaler canonico **solo su fit** (test anti-leakage obbligatorio, `CLAUDE.md`
+    §5). La tabella entra in `analysis.json` e nella verifica di completezza come le altre; schema in
+    `src/pipeline/table_schema.py`. Modifica strutturale: piano al passo 3 di F10.
+  - **Alternative scartate:** stadio nuovo con id proprio (un hash in più da dichiarare nel piano statistico);
+    descrittori nel `meta.json` dei fit (sono per macchina, non per fit, e cambierebbero `FIT_CODE_VERSION` e quindi
+    tutti i `fit_key`); calcolo in `stats` (vietato: niente dati né BLAS, D-73 nota del passo 10).
+  - **VUS-PR (D-34):** nuova metrica della tabella `free` (passo 2 di F10).
+  - **C6, solo se VUS-PR userà la copertura ridotta** (criterio del passo 1c di F10, nota del 2026-12-02 su D-34): le
+    righe di VUS-PR sono assenti per costruzione nello scenario `test_context` e con `ts_agg` ≠ `last`, con un motivo
+    nuovo in `absent_rows` di `analysis.json` accanto a quelli di D-74. Con la copertura piena questo punto non si
+    applica.
+  - **`ANALYSIS_CODE_VERSION` 2 → 3**, un solo aumento per VUS-PR e la tabella `machines` (passo 4 di F10); golden di
+    F6 rigenerata dopo l'aumento.
+  - **Documenti:** piano F10 (nota del 2026-12-02).
 
 ### D-73 · Stadio di statistica e report (F7) — APPROVATA · 2026-11-16
 - **Decisione** (gli identificativi P1–P15 rimandano al piano F7):
@@ -3330,6 +3555,28 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     (cambiata solo in `stats.json` normalizzato e in `report.md`, `report.tex`, `tables/inputs.md`, `tables/inputs.tex`);
     (2) con la versione 2 il caso nuovo: forma d'identità identica, cambia solo la versione degli ingressi (1 → 2).
   - **Documenti:** piano F8 (passo 4).
+- **Nota di revisione (2026-12-02, F10, il testo sopra resta invariato; utente, sul piano di F10 di Claude):**
+  - **C1, P11 e nota del passo 1-bis (`tau_reference`):**
+    - **cosa cambia:** nei blocchi di **RQ1b** `tau_reference.scoring` può essere la **configurazione selezionata**,
+      cioè una lista {model, `config_id`, `window_time_agg`, `sensor_agg`, `normalizer`} con un elemento per ogni
+      modello del blocco (opzione B, nota del 2026-12-02 su D-42). c0 non è più necessariamente una combinazione di
+      livelli condivisi: le righe di c0 sono quelle di ogni modello alla propria terna, agli altri livelli di c0
+      (`threshold`, `preproc`). La forma attuale (una terna comune) resta ammessa;
+    - **superato:** «`tau_reference` contiene solo livelli di fattori, mai modelli: il rifiuto lì è vuoto per
+      costruzione» (nota del passo 1-bis). Con la mappa il controllo delle baseline descrittive si applica anche a
+      `tau_reference` (mai una baseline descrittiva né un `*_untrained`);
+    - **regole del validatore, da implementare al passo 5 di F10:** ogni modello del blocco compare una sola volta;
+      ogni terna è tra i livelli dichiarati del fattore `scoring`; la terna coincide con quella dello stesso modello in
+      `rq2`, se vi compare;
+    - **cosa non cambia:** la decomposizione η² e R (non usano c0); RQ1a (i modelli hanno già la propria terna);
+    - **lettura:** nel blocco `free` / `ap_norm` con preproc = esperimento primario Δ(c0) coincide con il Δ di RQ2;
+      negli altri blocchi (tabella `thr`, altre metriche) no;
+    - **`STATS_CODE_VERSION` 4 → 5** (passo 5 di F10).
+  - **C2, P9 e nota del passo 10 (descrittori dai dati, D-43):** `stats` continua a non leggere dati e a non usare BLAS
+    (nota del passo 10, `tests/test_f7_no_blas.py`). `q_out` e `d_eff` si calcolano nello stadio di analisi (tabella
+    `machines`, nota del 2026-12-02 su D-72) e `stats` li legge come tabella d'ingresso, con lo sha256 in `stats.json`
+    e nei componenti di `stats_id` come le altre tabelle. `TABLE_DESCRIPTORS` (P9) si estende da 2 a 4 descrittori.
+  - **Documenti:** piano F10 (nota del 2026-12-02).
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con
@@ -3436,48 +3683,37 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 
   Calendario e ipotesi nella nota «Fatto» del passo 8 di `piano_operativo.md` (con inizio dal 2026-12-03 al
   2026-12-06 e PC acceso giorno e notte, tutti e tre i casi finiscono prima del 2026-12-10).
-
-### D-43 · Descrittori per RQ3 (massimo 4) e ipotesi — APERTA · **Serve entro:** F10.
-- **Nota (2026-11-16, F7, la voce resta APERTA):** F7 implementa Spearman con IC bootstrap e l'interfaccia dei
-  descrittori, ma solo con quelli ricavabili dalle tabelle (`prevalence`, `n_events` dello scenario `primary`);
-  i descrittori che richiedono i dati (deriva, quota fuori range, rango PCA) attendono questa voce (D-73 P9).
-- **Nota (2026-11-26, F9, la voce resta APERTA):** la voce si deciderà dopo aver visto le prestazioni per modello sulle
-  6 macchine dev nel report di selezione di F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare
-  nella tesi.
-
-### D-44 · Regole di esclusione (fit fallito, macchina con un solo evento) — APERTA · **Serve entro:** F10.
-- **Nota (2026-11-12, F5, la voce resta APERTA):** lo stadio di fit registra senza escludere: un fit con loss non
-  finita resta `complete` con `nonfinite_loss: true`, e per ogni residuo si registra `n_nonfinite`; un errore di
-  modello dà `status: failed`; un run interrotto dà la riga di registro `interrupted`, distinta da `failed` (D-70).
-  Le tre situazioni restano distinguibili per la regola che si deciderà qui.
-- **Nota (2026-11-12, F6, la voce resta APERTA):** lo stadio di analisi non esclude nulla (D-72):
-  - la tabella `fits` riporta `status`, `nonfinite_loss`, `n_nonfinite_cal` e `n_nonfinite_test` (D-72 C6), così la
-    regola si può applicare leggendo solo le tabelle: un non finito in cal compromette normalizer e soglia per tutto il
-    test, uno nel test solo alcuni punti;
-  - un fit `failed` compare solo in `fits`, senza righe di metriche;
-  - una metrica non calcolabile (score non finiti nella maschera, regione senza positivi o senza negativi) dà una riga
-    con `value` NaN, contata in `analysis.json`; la pipeline storica in quel caso saltava la variante, e solo
-    l'esportazione legacy replica il salto (D-72 C12).
-- **Nota (2026-11-13, F6 passo 5, la voce resta APERTA):** con un solo `inf` nei residui di cal il normalizer robusto
-  dà centro e scala finiti (mediana e quartili lo assorbono), lo storico no (media e deviazione standard non finite).
-  Un confronto tra normalizer su fit con `n_nonfinite_cal` > 0 mescolerebbe la robustezza dello stimatore con il
-  trattamento dei non finiti: **D-44 va decisa prima della lettura di RQ1b.**
-- **Nota (2026-11-16, F7, la voce resta APERTA):** forma operativa approvata in D-73 P8 (ordine fisso stato del fit →
-  non finiti del fit → `nan_reason` → eventi sullo scenario `primary`; azioni `error`, `exclude_fit`,
-  `exclude_machine_pair`, `keep`; nessun default; `exclude_fit` solo con sensibilità `exclude_machine_pair`). Restano
-  da decidere i valori, cioè quale azione per ogni caso e la soglia sul numero di eventi.
-- **Nota (2026-11-17, D-76, la voce resta APERTA):** le azioni che tolgono macchine intere (`exclude_machine_pair`, e
-  `exclude_fit` per i modelli deterministici) riducono la possibilità di calcolare RQ2. Con il minimo a 5 macchine per
-  gruppo (D-76), il gruppo da 6 delle macchine di valutazione ne può perdere una sola. Da considerare quando si
-  fissano i valori di questa voce.
-- **Nota (2026-11-26, F9, la voce resta APERTA):**
-  - la voce si deciderà dopo aver visto le prestazioni per modello sulle 6 macchine dev nel report di selezione di F9
-    (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare nella tesi;
-  - la regola su fit falliti e AP NaN della selezione di F9 (D-41) vale solo per F9 e non anticipa questa voce.
+- **Nota (2026-12-02, F10: parte decisa dall'utente; la voce resta APERTA per il resto):**
+  - **Scaler di RQ1b: 2 livelli, quindi 2 esperimenti in tutto,** entrambi `kind: official`:
+    - canonico, minmax su fit con τ = `min_range` = 0,02 (D-40, D-65): esperimento primario (`official`);
+    - τ = 0 (valore storico di `min_range`; stesso split `split3`, stesso scaler minmax su fit, nessun clip): esperimento
+      `official_tau0`, che differisce dal primario **solo** per `preprocessing.min_range` (controllo di D-73 P6 (ii)).
+    - Non è lo «scaler storico» della pipeline congelata (`legacy2`, fit sull'80%): cambia solo τ.
+    - Lo scaler entra nel `fit_key`: `official_tau0` rifà tutti i fit. Costo (nota del 2026-12-01 sopra): 2
+      esperimenti, circa 26,1 h con k = 8 coppie mobili (28,4 h con il 10% di margine sul fit), circa 13,8 GB di fit.
+  - **c0 dei blocchi di RQ1b: opzione B**, la configurazione selezionata come mappa {modello: terna di scoring} di
+    `configs/tuning/selected.yaml`, ai livelli di c0 degli altri fattori del blocco. Nel blocco `free` / `ap_norm` con
+    preproc = esperimento primario, Δ(c0) coincide con il Δ di RQ2. Revisione di D-73 (P11 e nota del passo 1-bis):
+    nota del 2026-12-02 su D-73. La decomposizione η² non dipende da c0.
+  - **Ruoli dei modelli nel piano statistico:**
+    - `pca_pointwise`: baseline descrittiva (`descriptive_baselines`, riga di `rq2.baselines`; D-37, nota del
+      2026-12-02);
+    - AE non addestrati (`conv_autoencoder_untrained`, `lstm_autoencoder_untrained`): baseline descrittive (D-69);
+    - `rolling_zscore` e `input_norm`: modelli confrontati nei blocchi di RQ1a e in RQ4, e in RQ1b dove lo schema lo
+      permette (`input_norm` nei blocchi con la griglia di scoring; `rolling_zscore` solo in blocchi `native`, D-25).
+  - **Correzione di costo:** le soglie mobili costano circa **0,125 h per coppia e per esperimento** (1,00 h / 8 coppie,
+    nota del 2026-12-01 sopra, ipotesi di costo lineare nelle coppie).
+  - **Da dichiarare (nella tesi):** τ = 0,02 è stato fissato come canonico (D-40) dopo una misura in sola lettura dei
+    range sulle 6 macchine dev (nessuna metrica) e l'effetto di τ (passaggio V2 → V1) è stato misurato in F8 sulle dev:
+    il livello τ = 0 di RQ1b è un fattore la cui scelta canonica è stata informata dalle macchine di sviluppo.
+  - **Restano da decidere** (proposta a parte, passo 8 del piano F10): livelli delle soglie statiche e mobili e
+    `n_past`; griglia di scoring del piano di analisi; blocchi di RQ1a, RQ1b e RQ4; versione principale di η²; livelli
+    di c0 dei fattori di misura in RQ1a.
 
 *(D-75 è stata approvata il 2026-11-20 ed è passata alla sezione B.)*
 *(D-38, D-39 e D-40 sono state approvate il 2026-11-24 e sono passate alla sezione B.)*
 *(D-30, D-37, D-41, D-46, D-57 e D-74 sono state approvate il 2026-11-26 e sono passate alla sezione B.)*
+*(D-43 e D-44 sono state approvate il 2026-12-02 e sono passate alla sezione B.)*
 
 ---
 
