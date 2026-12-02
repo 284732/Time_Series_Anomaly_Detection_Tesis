@@ -74,6 +74,7 @@ def e2e(tmp_path_factory):
     env = {"specs": {e: str(f) for e, f in files.items()}, "plan_shas": shas}
     plan = report_plan(env)                                       # config_id e config_sha256 dai file uniti
     plan["rq1a"]["blocks"][0]["factors"]["scenario"] = ["primary"]  # solo primary in legacy2 (D-60)
+    plan["rq3"]["descriptors"] = ["prevalence", "n_events"]         # legacy2: niente descrittori dai dati (C5, D-43)
     plan_file = root / "piano_stats.yaml"
     plan_file.write_text(yaml.safe_dump(plan, sort_keys=False), encoding="utf-8")
     return {"root": root, "ds": ds, "files": files, "aids": aids, "plan": plan_file, "order": (it.PRIMARY, it.SCALER)}

@@ -191,13 +191,17 @@ def _rq3_specs(source, prefix: str, tables) -> List[FigureSpec]:
         sel = sel[sel["delta"].notna()][["machine", "delta"]]
         d = desc[["machine", "group", c["descriptor"]]].rename(columns={c["descriptor"]: "x"})
         data = d.merge(sel, on="machine", how="inner").sort_values(["group", "machine"], kind="mergesort")
+        n_all = len(data)
+        data = data[data["x"].notna()]                      # descrittore non definito (d_eff, F10 passo 5): tolto
+        n_undef = n_all - len(data)
         if data.empty:
             continue
         out.append(FigureSpec(name=f"{prefix}rq3_{_slug(c['model'])}_{_slug(c['descriptor'])}", kind="rq3",
                               title=f"RQ3: {c['descriptor']} e Δ, {_variant(c)}",
                               data=data.reset_index(drop=True), meta={"descriptor": c["descriptor"]},
                               value_axes=("x", "y"),
-                              caption="Valori per macchina, per gruppo; nessuna retta di regressione."))
+                              caption="Valori per macchina, per gruppo; nessuna retta di regressione."
+                              + (f" Escluse {n_undef} macchine con il descrittore non definito." if n_undef else "")))
     return out
 
 

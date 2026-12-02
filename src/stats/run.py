@@ -172,7 +172,7 @@ def compute_outputs(plan: sp.StatsPlan, inputs: si.StatsInputs, *, sensitivity: 
         blocks[sec] = {"status": "computed", "blocks": r.stats_json}
         status[sec] = {"status": "computed", "reason": None}
     if d["rq3"] is not None:
-        r3 = rq3.assemble_rq3(plan, res2, mt)
+        r3 = rq3.assemble_rq3(plan, res2, mt, inputs.primary.tables.get(si.MACHINES))   # D-43, F10 passo 5
         tables["rq3_correlations"], tables["rq3_descriptors"] = r3.rows, r3.descriptors
         blocks["rq3"] = r3.stats_json
         status["rq3"] = {"status": r3.status, "reason": r3.reason}

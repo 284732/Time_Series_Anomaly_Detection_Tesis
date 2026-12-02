@@ -1615,7 +1615,9 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **8 — resto di D-42 e piani** (1–1,5): proposta a parte (soglie e `n_past` con il costo di 0,125 h per coppia
       mobile e per esperimento, griglia di scoring, blocchi, η² principale, livelli di c0 in RQ1a); dopo
       l'approvazione, bozze di `configs/analysis/official.yaml` e `configs/stats/official.yaml`; test del piano
-      statistico contro `selected.yaml` (riferimento, famiglia, baseline, mappa c0 di RQ1b); prova completa
+      statistico contro `selected.yaml` (riferimento, famiglia, baseline, mappa c0 di RQ1b; la mappa c0 si verifica
+      per **tutti** i modelli dei blocchi, anche quelli fuori da `rq2` come `input_norm`, perché la regola 3 del
+      validatore copre solo i modelli di `rq2`: nota del passo 5 su D-73); prova completa
       fit → analyze → stats → report su dati sintetici con piani della stessa struttura e `kind: official`, in
       `tmp_path`, per scoprire prima del congelamento i livelli dichiarati assenti;
     - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel

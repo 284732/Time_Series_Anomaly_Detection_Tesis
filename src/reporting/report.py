@@ -29,7 +29,8 @@ from src.reporting import tables as tb
 from src.reporting.source import ReportInputError, StatsSource, load_source
 
 REPORT_FORMAT = 1
-REPORT_CODE_VERSION = 1
+REPORT_CODE_VERSION = 2          # 2: F10 passo 5 (D-43, nota su D-73): esclusi per descrittore non definito in RQ3,
+                                 # c0 per modello nel testo dei blocchi, valori nulli tolti dalle figure di RQ3
 REPORT_JSON = "report.json"
 SHA_PREFIX = 12
 NOT_REQUESTED = "Non richiesta dal piano statistico."
@@ -298,6 +299,15 @@ def _terms_table(doc: _Doc, name: str, caption: str, pub_name: str, terms: pd.Da
                                    "eta2_total", "eta2_without_machine", "principal"])
 
 
+def _c0_note(b) -> str:
+    """c0 per modello (opzione B, F10 passo 5): ogni modello alla propria terna; nessuna configurazione uniforme
+    coincide con c0, quindi tutte entrano nel confronto."""
+    if b.get("c0_form") != "per_model":
+        return ""
+    return (" (c0 per modello: ogni modello alla propria terna di scoring; tutte le configurazioni uniformi sono "
+            "confrontate con c0)")
+
+
 def _rq1(doc: _Doc, s: StatsSource, tables, sec: str, block, lvl: int, prefix: str, figures: bool) -> None:
     title = {"rq1a": "RQ1a: sensibilità alla misura", "rq1b": "RQ1b: sensibilità al design"}[sec]
     doc.h(lvl, title)
@@ -310,7 +320,7 @@ def _rq1(doc: _Doc, s: StatsSource, tables, sec: str, block, lvl: int, prefix: s
         doc.p(f"Tabella {b['table']}, metrica {b['metric']}; η² principale: {b['eta2_principal']} "
               f"(stato {b['eta2_status']}); indice R = {tb.fmt_num(b['r'], tb.DIGITS['r'])} (stato {b['r_status']}); "
               f"macchine per gruppo: {_groups_text(b.get('n_per_group') or {})}; configurazione di riferimento: "
-              f"{b['c0']}. Inferenza: {b['inference']}.")
+              f"{b['c0']}{_c0_note(b)}. Inferenza: {b['inference']}.")
         terms = tables.get(f"{pre}_terms")
         if terms is not None:
             _terms_table(doc, f"{prefix}{pre}_terms", f"{title}, blocco {name}: decomposizione della varianza "
@@ -376,12 +386,13 @@ def _rq3(doc: _Doc, s: StatsSource, tables, block, lvl: int, prefix: str, figure
     if corr is not None:
         t = tb.Table(f"{prefix}rq3_correlations", "RQ3: correlazioni entro gruppo (ρ_W) con IC",
                      ["tipo", "modello", "variante", "descrittore", "descrittore 2", "ρ_W", "L", "U", "stato IC", "n",
-                      "n_eff", "ρ complessivo", "ρ per gruppo"])
+                      "n_eff", "esclusi (non definito)", "ρ complessivo", "ρ per gruppo"])
         for _, r in corr.iterrows():
             var = _variant(r) if isinstance(r["window_time_agg"], str) else None
             t.add_row([_txt(r["kind"]), _txt(r["model"]), _txt(var), _txt(r["descriptor"]), _txt(r["descriptor_2"]),
                        _num(r["rho_w"], "rho"), _num(r["lower"], "rho"), _num(r["upper"], "rho"), _txt(r["ci_status"]),
-                       _int(r["n"]), _int(r["n_eff"]), _num(r["rho_overall"], "rho"),
+                       _int(r["n"]), _int(r["n_eff"]), _int(r.get("n_excluded_undefined", 0)),
+                       _num(r["rho_overall"], "rho"),
                        tb.Cell(tb.fmt_group_values(r["rho_by_group"], tb.DIGITS["rho"]), inline=True)])
         doc.table(t, f"{prefix}rq3_correlations", corr)
     if figures:

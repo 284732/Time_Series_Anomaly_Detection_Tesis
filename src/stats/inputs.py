@@ -21,6 +21,10 @@ Controlli, nell'ordine:
   5. registro: ``config_sha256`` della riga del run diverso → errore; riga mancante → avviso;
   6. tabelle: schema, ``analysis_id``, numero di righe di ``analysis.json``, ruolo delle macchine = ``machine_role`` del
      piano (P13), un solo preprocessing per esperimento; (i) un solo fit per (model, config_id, machine, seed);
+     6-bis. tabella ``machines`` (F10 passo 5, nota su D-73): obbligatoria da ``analysis_code_version`` 4 (schema,
+     ``analysis_id``, righe, macchine = config, ``machine_role``, ``group`` coerente con ``free``), assente e ammessa
+     prima; un piano che chiede ``q_out`` o ``d_eff`` su un ingresso più vecchio è rifiutato (P3); tra ingressi valori
+     uguali (P4); descrittori dai dati solo con ``split_mode = split3`` nel primario (C5);
   7. modelli ``native``: ``native_models`` di ``analysis.json`` coerente con ``native_only`` della classe;
   8. tra ingressi: stesso dataset, ``manifest_sha256``, ``labels_version`` e ``data_version`` per macchina,
      ``analysis_code_version`` (C), ``store_root``;
@@ -53,6 +57,11 @@ from src.utils.config import canonical_hash
 from src.utils.schema import ConfigError
 
 TABLES = ("free", "thr", "fits")
+# Tabella per macchina dei descrittori di D-43 (F10 passo 3): obbligatoria da analysis_code_version 4, assente e
+# ammessa prima (analisi di F8 e F9, lette anche da src/tuning); nota del passo 5 su D-73 (P3, P4, C5).
+MACHINES = "machines"
+MACHINES_FROM_VERSION = 4
+MACHINES_ID_COLUMNS = ("analysis_id",)
 ANALYZE_STAGE = "analyze"                  # = analyze.STAGE (verificato da un test; analyze importa torch)
 # Identità delle statistiche (stats_id) senza tempi misurati né identità del run (passo 12): colonne di durata delle
 # tabelle e campi di analysis.json esclusi dalla proiezione su cui si calcola l'hash d'identità. Le tabelle pubblicate
@@ -309,6 +318,7 @@ def _load_one(plan: sp.StatsPlan, cfg, aid: str, declared: Mapping[str, Any], da
                 failures.append(f"{p}: tabella {t} con più preprocessing {pre}")
             elif pre:
                 out.preproc = pre[0]
+    _load_machines(plan, store, adir, aid, p, doc, machines, out, failures)
     fits = out.tables.get("fits")
     if fits is not None:
         dup = fits.groupby(["model", "config_id", "machine", "seed"]).size()
@@ -328,6 +338,83 @@ def _load_one(plan: sp.StatsPlan, cfg, aid: str, declared: Mapping[str, Any], da
             failures.append(f"{p}: modello {model}: native_models di analysis.json incoerente con native_only della "
                             "classe (codice cambiato tra analisi e statistica)")
     return out
+
+
+# ---------------------------------------------------------------- tabella machines (F10 passo 5)
+def has_machines(version: Any) -> bool:
+    """Analisi con la tabella ``machines`` obbligatoria (``analysis_code_version`` ≥ 4)."""
+    return isinstance(version, int) and not isinstance(version, bool) and version >= MACHINES_FROM_VERSION
+
+
+def wanted_data_descriptors(plan: sp.StatsPlan) -> List[str]:
+    """Descrittori di D-43 dai dati chiesti da ``rq3`` (``q_out``, ``d_eff``)."""
+    rq3 = plan.to_dict()["rq3"]
+    return [] if rq3 is None else [x for x in rq3["descriptors"] if x in sp.DATA_DESCRIPTORS]
+
+
+def _load_machines(plan, store: Store, adir: Path, aid: str, p: str, doc: Mapping[str, Any],
+                   machines: Sequence[str], out: StatsInput, failures: List[str]) -> None:
+    # dal piano solo machine_role: _load_one è riusato da src/tuning con una vista minima del piano (_PlanView); il
+    # rifiuto di q_out / d_eff su un ingresso < 4 (P3) è in _check_machines
+    version = (doc.get("components") or {}).get("analysis_code_version")
+    if not has_machines(version):
+        return
+    path = adir / "tables" / f"{MACHINES}.csv.gz"
+    try:
+        df = store.read_table(adir, MACHINES)
+    except Exception as exc:
+        failures.append(f"{p}: tabella machines mancante o non valida, obbligatoria da analysis_code_version "
+                        f"{MACHINES_FROM_VERSION}: {exc}")
+        return
+    out.tables[MACHINES], out.table_sha256[MACHINES] = df, _sha256_file(path)
+    out.table_id_sha256[MACHINES] = identity_table_sha256(df, MACHINES, out.table_sha256[MACHINES])
+    expected = ((doc.get("outputs") or {}).get("tables") or {}).get(MACHINES)
+    if len(df) != expected:
+        failures.append(f"{p}: tabella machines con {len(df)} righe, analysis.json ne registra {expected}")
+    bad = sorted(set(df["analysis_id"]) - {aid})
+    if bad:
+        failures.append(f"{p}: tabella machines con righe di altre analisi (analysis_id {bad})")
+    if set(df["machine"]) != set(machines):
+        failures.append(f"{p}: macchine della tabella machines {sorted(df['machine'])} diverse da quelle della config "
+                        f"{sorted(machines)}")
+    roles = sorted(set(df["machine_role"]) - {plan.machine_role})
+    if roles:
+        failures.append(f"{p}: tabella machines con machine_role {roles}, il piano è {plan.machine_role!r}")
+    free = out.tables.get("free")
+    if free is not None:
+        groups = dict(zip(free["machine"], free["group"]))
+        wrong = sorted(m for m, g in zip(df["machine"], df["group"]) if m in groups and groups[m] != g)
+        if wrong:
+            failures.append(f"{p}: group della tabella machines diverso da quello di free per {wrong}")
+
+
+def machines_values(df: pd.DataFrame) -> pd.DataFrame:
+    """Colonne dei valori di ``machines`` (tutte salvo ``analysis_id``), in ordine di macchina."""
+    return df.drop(columns=list(MACHINES_ID_COLUMNS)).sort_values("machine", kind="mergesort").reset_index(drop=True)
+
+
+def _check_machines(plan: sp.StatsPlan, inputs: Mapping[str, StatsInput], failures: List[str]) -> None:
+    """P4: valori uguali tra gli ingressi; C5: descrittori dai dati solo da split3 (esperimento primario)."""
+    have = {e: i.tables[MACHINES] for e, i in inputs.items() if MACHINES in i.tables}
+    primary = plan.primary_experiment
+    wants = wanted_data_descriptors(plan)
+    for e, i in sorted(inputs.items()):
+        if wants and not has_machines(i.analysis_code_version):
+            failures.append(f"{e} {i.analysis_id}: analysis_code_version {i.analysis_code_version} < "
+                            f"{MACHINES_FROM_VERSION}, nessuna tabella machines: il piano chiede {wants} (nota del "
+                            "passo 5 di F10 su D-73)")
+    if len(have) > 1:
+        ref_e = primary if primary in have else sorted(have)[0]
+        ref = machines_values(have[ref_e])
+        for e, df in sorted(have.items()):
+            if e != ref_e and not machines_values(df).equals(ref):
+                failures.append(f"tabella machines di {e} diversa da quella di {ref_e}: i descrittori di D-43 sono "
+                                "gli stessi per costruzione (scaler canonico, stessi dati; nota del passo 5 su D-73)")
+    if wants and primary in have:
+        modes = sorted(set(have[primary]["split_mode"]))
+        if modes != ["split3"]:
+            failures.append(f"{primary}: descrittori {wants} chiesti con split_mode {modes} nella tabella machines: "
+                            "ammessi solo da split3 (nota del passo 5 di F10 su D-43)")
 
 
 # ---------------------------------------------------------------- controlli tra ingressi
@@ -571,6 +658,7 @@ def load_inputs(plan: sp.StatsPlan, inputs: Sequence[Tuple[Spec, str]],
         failures.append(f"esperimento {e!r} dichiarato in inputs e non fornito (D-73 P6)")
     if len(loaded) > 1:
         _cross(loaded, failures)
+    _check_machines(plan, loaded, failures)
     _rq1b_experiments(plan, loaded, failures)
     _check_models(plan, loaded, failures)
     _check_levels(plan, loaded, failures)

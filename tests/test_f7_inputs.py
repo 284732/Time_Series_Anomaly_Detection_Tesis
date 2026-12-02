@@ -210,7 +210,8 @@ def test_valid_inputs_are_accepted(env):
     assert out.primary.experiment == PRIMARY
     assert out.inputs[PRIMARY].preproc != out.inputs[SCALER].preproc
     for i in out.inputs.values():
-        assert set(i.tables) == {"free", "thr", "fits"} and set(i.table_sha256) == {"free", "thr", "fits"}
+        tabs = {"free", "thr", "fits", "machines"}                 # machines da analysis_code_version 4 (F10 passo 5)
+        assert set(i.tables) == tabs and set(i.table_sha256) == tabs
         assert i.machines == ("machine-9-2",)
 
 

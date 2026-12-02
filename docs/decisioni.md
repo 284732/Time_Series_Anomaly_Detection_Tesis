@@ -1876,6 +1876,19 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Esperimenti `legacy2` (C5):** righe calcolate sui segmenti dell'esperimento (fit = taglio storico), con la colonna
     `split_mode`; al passo 5 `stats` accetta i descrittori dai dati solo da `split3`.
   - **Documenti:** piano F10 (nota del passo 3); note del 2026-12-02 (passo 3) su D-72 e D-73.
+- **Nota (2026-12-02, F10 passo 5, il testo sopra resta invariato; utente, sul piano del passo 5 di Claude): regole di
+  `stats` sui descrittori.**
+  - **Esclusione per `d_eff` (C2):** nelle correlazioni che coinvolgono `d_eff` (Δ–`d_eff` e coppie di descrittori con
+    `d_eff`) escono le macchine `undefined_zero_trace`; ogni riga riporta `n_excluded_undefined` (0 nelle altre) e
+    `stats.json` l'elenco delle macchine per descrittore. n, n_eff e i ranghi entro gruppo si ricalcolano dopo
+    l'esclusione.
+  - **Soglia per singola correlazione (P2):** dopo l'esclusione, se un gruppo ha meno di `min_machines_per_group`
+    macchine, solo quella riga ha `ci_status = not_computable_group_size` (ρ e IC nulli); le altre si calcolano. La
+    soglia di RQ3 nel suo insieme (D-76) resta invariata.
+  - **Solo `split3` (C5):** se `rq3` chiede `q_out` o `d_eff`, la tabella `machines` dell'esperimento primario deve
+    avere `split_mode = split3`, altrimenti codice 2.
+  - **Matrice 4 × 4:** 6 righe `descriptor_pair` (i < j), descrittive, fuori dal conteggio della molteplicità
+    (12 = membri × descrittori).
 
 ### D-44 · Regole di esclusione (fit fallito, macchina con un solo evento) — APPROVATA · 2026-12-02
 - **Testo della voce APERTA (storico, invariato):**
@@ -3758,6 +3771,34 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Golden di F7 al passo 3:** `stats` non legge `machines`, quindi cambiano solo `analysis_id` e la versione degli
     ingressi: riscrittura a versione invariata con la regola del 2026-11-20 (forma d'identità uguale); se la forma
     d'identità cambia, stop.
+- **Nota (2026-12-02, F10 passo 5, il testo sopra resta invariato; utente, sul piano del passo 5 di Claude): c0 con
+  l'opzione B e descrittori dai dati.**
+  - **Forma di `tau_reference.scoring` nei blocchi di RQ1b non `native`:** dizionario (terna comune, invariato) oppure
+    lista `[{model, config_id, window_time_agg, sensor_agg, normalizer}, …]`, normalizzata in ordine di (`model`,
+    `config_id`). Regole del validatore: (1) le coppie della mappa coincidono con i modelli del blocco, una volta
+    ciascuna; (2) ogni terna è tra i livelli del fattore `scoring` del blocco; (3) per i modelli che compaiono in `rq2`
+    (riferimento o famiglia) la terna è quella di `rq2`; (4) mai una baseline descrittiva né un `*_untrained`
+    (`_check_baselines` esteso alla mappa); (5) **una mappa con terne tutte uguali è rifiutata (P1)**: si usa la forma
+    comune, una sola scrittura per ogni c0. Mappa rifiutata in RQ1a e nei blocchi `native` (nessun fattore `scoring`).
+  - **Limite della regola 3:** controlla la terna solo per i modelli di `rq2`. Per gli altri modelli della mappa (per
+    esempio `input_norm`) la terna selezionata in F9 si verifica nel test del passo 8 contro
+    `configs/tuning/selected.yaml`, che deve coprire la mappa c0 di tutti i modelli.
+  - **c0 come tabella propria (`ranking.py`):** le funzioni ricevono le configurazioni «altre» e, a parte, le righe di
+    c0. Forma comune: c0 = la configurazione `tau_reference`, le altre = tutte tranne c0 (numeri invariati). Mappa: c0 =
+    ogni modello alla propria terna, gli altri fattori ai livelli di `tau_reference`; le altre = tutte le configurazioni
+    uniformi (una in più per modello rispetto alla forma comune, da dichiarare). `stats.json` per blocco: `c0`,
+    `c0_form` (`common` | `per_model`), `c0_scoring`.
+  - **Δ(c0) e Δ di RQ2:** coincidono per macchina nel blocco `free` / `ap_norm` con preproc = esperimento primario,
+    `delta_reference` = riferimento di `rq2` e modello della famiglia; non coincidono nei blocchi `thr`, con altre
+    metriche o con un altro `delta_reference`; il Δ medio (`mean_delta_inversions`) può differire anche nel primo caso,
+    se il bilanciamento del blocco esclude macchine che RQ2 tiene.
+  - **Analisi senza `machines` (P3):** da `analysis_code_version` 4 la tabella è obbligatoria (letta, validata, sha256 in
+    `stats.json` e in `stats_id`); prima è assente e ammessa (analisi di F8 e F9, lette anche da `src/tuning`); un piano
+    che chiede `q_out` o `d_eff` su un ingresso con versione < 4 è rifiutato (codice 2).
+  - **Uguaglianza tra ingressi (P4):** le colonne dei valori di `machines` (tutte salvo `analysis_id`) devono coincidere
+    tra gli ingressi; altrimenti codice 2.
+  - **Versioni:** `STATS_CODE_VERSION` 5 → 6; `REPORT_CODE_VERSION` 1 → 2 (conteggio delle macchine escluse nella
+    tabella di RQ3, c0 per modello nel testo del blocco, valori nulli tolti in modo esplicito dalle figure di RQ3).
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con

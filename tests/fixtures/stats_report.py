@@ -60,6 +60,29 @@ def report_plan(env: dict) -> dict:
     plan["rq4"]["descriptive_metrics"] = ["detection_delay", "event_recall"]
     plan["exclusions"]["nonfinite_cal"] = "exclude_fit"
     plan["exclusions"]["exclude_fit_sensitivity"] = True
+    add_c0_map_and_data_descriptors(plan)
+    return plan
+
+
+MAP_BLOCK = "design_map"
+INORM_TRIPLE = {"window_time_agg": "mean", "sensor_agg": "max", "normalizer": "std"}
+
+
+def add_c0_map_and_data_descriptors(plan: dict) -> dict:
+    """F10 passo 5: i quattro descrittori di D-43 in rq3 e un blocco di RQ1b con c0 per modello (opzione B), accanto
+    al blocco ``design`` in forma comune (invariato). In rq2 ``input_norm`` passa alla terna mean/max/std: con terne
+    uguali la mappa sarebbe rifiutata (P1, nota del passo 5 su D-73)."""
+    plan["rq3"]["descriptors"] = ["prevalence", "n_events", "q_out", "d_eff"]
+    # copia: lo stesso dizionario è condiviso con i modelli di rq1a e rq4 (test_f7_integration.stats_plan)
+    fam = [dict(f, **INORM_TRIPLE) if f["model"] == "input_norm" else f for f in plan["rq2"]["family"]]
+    plan["rq2"]["family"] = fam
+    design = next(b for b in plan["rq1b"]["blocks"] if b["name"] == "design")
+    blk = copy.deepcopy(design)
+    blk["name"] = MAP_BLOCK
+    ref = plan["rq2"]["reference"]
+    inorm = next(f for f in fam if f["model"] == "input_norm")
+    blk["tau_reference"]["scoring"] = [dict(ref), dict(inorm)]
+    plan["rq1b"]["blocks"].append(blk)
     return plan
 
 

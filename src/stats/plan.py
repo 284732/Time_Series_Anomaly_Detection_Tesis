@@ -65,10 +65,12 @@ from src.utils.schema import ConfigError
 
 # Da incrementare a mano quando cambia la numerica della statistica o il contratto delle sue uscite (entra in
 # ``stats_id``, D-73 P6).
-STATS_CODE_VERSION = 5          # 2: status nel blocco rq4 (passo 11); 3: avvertenza di potenza di RQ3 e
+STATS_CODE_VERSION = 6          # 2: status nel blocco rq4 (passo 11); 3: avvertenza di potenza di RQ3 e
                                 # n_exclude_fit_cases nella sensibilità (passo 11-bis); 4: stats_id senza tempi
                                 # misurati né identità del run, identity_exclusions in stats.json (passo 12);
-                                # 5: vus_pr ammessa (HIGHER_IS_BETTER), F10 passo 2 (nota su D-73)
+                                # 5: vus_pr ammessa (HIGHER_IS_BETTER), F10 passo 2 (nota su D-73);
+                                # 6: c0 per modello in RQ1b, tabella machines negli ingressi, quattro descrittori di
+                                # D-43 in RQ3 (F10 passo 5, nota su D-73)
 SHORT_NAME_RE = re.compile(r"[a-z0-9_]{1,32}")
 SHORT_NAME_MAX = 32
 
@@ -96,7 +98,10 @@ RQ3_CI_METHODS = ("fisher_bonett_wright",)                  # passo 9: scelto co
 RQ3_STATISTICS = ("within_group",)                          # passo 9: ρ entro gruppo (D-73)
 RETIRED_CI_METHODS = {"stratified_bca": "D-76: la BCa stratificata non rispetta le bande di copertura di D-36"}
 ETA2_VERSIONS = ("total", "without_machine")                # D-25
-TABLE_DESCRIPTORS = ("prevalence", "n_events")              # P9: solo descrittori ricavabili dalle tabelle
+# P9 e D-43: dalle tabelle free (prevalence, n_events) e dalla tabella machines dello stadio di analisi (q_out, d_eff;
+# F10 passo 5, nota C2 su D-73)
+TABLE_DESCRIPTORS = ("prevalence", "n_events", "q_out", "d_eff")
+DATA_DESCRIPTORS = ("q_out", "d_eff")                       # richiedono machines (analysis_code_version ≥ 4, split3)
 OFFICIAL_MIN_N_BOOT = 10_000                                # D-36, solo kind official
 OFFICIAL_RQ2_METRIC = "ap_norm"                             # D-07, solo kind official
 MIN_MACHINES_PER_GROUP = 5      # minimo ammesso del parametro: soglia di stabilità del bootstrap-t (D-76)
@@ -439,6 +444,9 @@ def _check_baselines(data: Mapping[str, Any]) -> None:
                 if blk["delta_reference"] is not None:
                     check([blk["delta_reference"]], f"{where}.delta_reference")
                 check(blk["models"], f"{where}.models")
+                tau = blk["tau_reference"]
+                if tau is not None and is_scoring_map(tau.get("scoring")):      # regola 4 (nota C1 su D-73)
+                    check(tau["scoring"], f"{where}.tau_reference.scoring")
     if data["rq4"] is not None:
         check(data["rq4"]["models"], "rq4.models")
 
@@ -504,6 +512,54 @@ def _check_rq2_baselines(data: Mapping[str, Any]) -> None:
                           "solo per baseline dichiarate, D-73)")
 
 
+def is_scoring_map(scoring: Any) -> bool:
+    """c0 per modello (opzione B): ``tau_reference.scoring`` come lista {model, config_id, terna}."""
+    return isinstance(scoring, list)
+
+
+def _scoring_map(v: Any, path: str, models: Sequence[Mapping[str, Any]],
+                 levels: Sequence[Mapping[str, Any]]) -> List[Dict[str, str]]:
+    """Mappa {modello: terna} di c0 (nota del passo 5 di F10 su D-73): regole 1, 2 e 5 qui; la 3 (terne di rq2) e la 4
+    (baseline) in ``_check_scoring_maps`` e ``_check_baselines``, che vedono tutto il piano."""
+    entries = sorted(_levels(v, path, _scored_model), key=_pair)          # ordine di (model, config_id)
+    pairs = [_pair(e) for e in entries]
+    twice = sorted({p for p in pairs if pairs.count(p) > 1})
+    if twice:
+        raise ConfigError(f"{path}: ogni modello compare una sola volta nella mappa, ripetuti {twice}")
+    want = sorted(_pair(m) for m in models)
+    if sorted(pairs) != want:
+        raise ConfigError(f"{path}: le coppie (model, config_id) della mappa {sorted(pairs)} devono coincidere con i "
+                          f"modelli del blocco {want} (una terna per ogni modello)")
+    declared = {canonical_json(x) for x in levels}
+    for e in entries:
+        triple = {k: e[k] for k in SCORING_KEYS}
+        if canonical_json(triple) not in declared:
+            raise ConfigError(f"{path}: la terna di {_pair(e)} {triple} non è tra i livelli dichiarati del fattore "
+                              f"scoring {list(levels)}")
+    if len({canonical_json({k: e[k] for k in SCORING_KEYS}) for e in entries}) == 1:
+        raise ConfigError(f"{path}: tutte le terne della mappa sono uguali: usare la forma comune (una sola scrittura "
+                          "per ogni c0, nota del passo 5 di F10 su D-73)")
+    return entries
+
+
+def _check_scoring_maps(data: Mapping[str, Any]) -> None:
+    """Regola 3 della mappa di c0: per i modelli di ``rq2`` (riferimento o famiglia) la terna è quella di ``rq2``.
+    Gli altri modelli si verificano al passo 8 di F10 contro ``configs/tuning/selected.yaml``."""
+    if data["rq1b"] is None or data["rq2"] is None:
+        return
+    rq2 = {_pair(m): {k: m[k] for k in SCORING_KEYS} for m in [data["rq2"]["reference"]] + data["rq2"]["family"]}
+    for blk in data["rq1b"]["blocks"]:
+        tau = blk["tau_reference"]
+        if tau is None or not is_scoring_map(tau.get("scoring")):
+            continue
+        for e in tau["scoring"]:
+            want = rq2.get(_pair(e))
+            got = {k: e[k] for k in SCORING_KEYS}
+            if want is not None and got != want:
+                raise ConfigError(f"rq1b.blocks[{blk['name']}].tau_reference.scoring: {_pair(e)} ha la terna {got}, "
+                                  f"in rq2 {want}: c0 usa la terna di rq2 (nota del passo 5 di F10 su D-73)")
+
+
 def _references(block: Mapping[str, Any], out: Dict[str, Any], path: str, n_models: int,
                 level_checks: Mapping[str, Callable], model_check: Callable) -> None:
     """tau_reference (combinazione dichiarata dei livelli) e delta_reference (uno dei modelli del blocco)."""
@@ -521,6 +577,9 @@ def _references(block: Mapping[str, Any], out: Dict[str, Any], path: str, n_mode
     t = _keys(tau, f"{path}.tau_reference", tuple(factors))
     norm = {}
     for f in factors:
+        if f == "scoring" and isinstance(t[f], list):          # opzione B (nota del passo 5 di F10 su D-73)
+            norm[f] = _scoring_map(t[f], f"{path}.tau_reference.scoring", out["models"], factors[f])
+            continue
         val = level_checks[f](t[f], f"{path}.tau_reference.{f}")
         if canonical_json(val) not in {canonical_json(x) for x in factors[f]}:
             raise ConfigError(f"{path}.tau_reference.{f} = {val!r} non è tra i livelli dichiarati {factors[f]}")
@@ -693,6 +752,7 @@ def validate_stats_plan(raw: Any) -> StatsPlan:
     _check_experiments(data)
     _check_rq2_baselines(data)
     _check_baselines(data)
+    _check_scoring_maps(data)
     return StatsPlan(data)
 
 
