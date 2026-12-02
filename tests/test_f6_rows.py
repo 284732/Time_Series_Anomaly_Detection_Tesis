@@ -77,14 +77,15 @@ def _counts(rows):
 def test_exact_row_set():
     """Piano: scenario primary; window_time_agg last; scoring (mean, std); ts_agg last e mean; static_pct 98;
     roll_quantile (99, n_past 5); oracolo; pa per static_pct e oracle. Per un modello e per una combinazione:
-    - free: 5 righe (ap, ap_norm, roc_auc, ap_over_p non diagnostiche; best_f1_oracle diagnostica) per ts_agg → 10;
+    - free: 6 righe (ap, ap_norm, roc_auc, ap_over_p, vus_pr non diagnostiche; best_f1_oracle diagnostica) per
+      ts_agg → 12 (vus_pr da F10 passo 2);
     - thr con ts_agg last: static pa falso 8 metriche + static pa vero 1 (f1, diag) + roll_quantile pa falso 8
       + oracolo pa falso 1 (f1, diag) + oracolo pa vero 1 (f1, diag) = 19;
     - thr con ts_agg mean: come sopra senza roll_quantile (D-24) = 11;
-    totale thr = 30. Baseline random per seed: stesse 10 + 30 righe (tutte le politiche, PA e oracolo compresi)."""
+    totale thr = 30. Baseline random per seed: stesse 12 + 30 righe (tutte le politiche, PA e oracolo compresi)."""
     plan = _plan()
     for rows in (_model_rows(plan), _random_rows(plan)):
-        assert len(rows.free) == 10 and len(rows.thr) == 30
+        assert len(rows.free) == 12 and len(rows.thr) == 30
         free = pd.DataFrame(rows.free)
         assert sorted(free["metric"].unique()) == sorted(ts.FREE_METRICS + ts.FREE_DIAGNOSTIC_METRICS)
         assert (free["diagnostic"] == (free["metric"] == "best_f1_oracle")).all()
@@ -191,7 +192,7 @@ def test_nan_rows_and_their_reasons():
     res = _residuals(rng, LEG)
     res["cal__last"][10, 0] = np.nan
     rows = _model_rows(plan, residuals=res)
-    per_combo_free, per_combo_thr = 5, 19
+    per_combo_free, per_combo_thr = 6, 19                       # free: 5 metriche (vus_pr da F10) + 1 diagnostica
     assert rows.nan_reasons == Counter({"nonfinite_residual_cal": 2 * (per_combo_free + per_combo_thr)})
     assert all(np.isnan(r["value"]) for r in rows.free + rows.thr)
     no_events = np.zeros(120, dtype=int)
@@ -208,7 +209,7 @@ def test_nan_rows_keep_the_measure_columns():
     res = _residuals(np.random.default_rng(2), LEG)
     res["test__last"][50, 1] = np.inf
     rows = _model_rows(plan, residuals=res)
-    assert rows.nan_reasons == Counter({"nonfinite_residual_test": 24})
+    assert rows.nan_reasons == Counter({"nonfinite_residual_test": 25})          # 6 free + 19 thr (vus_pr da F10)
     r = rows.free[0]
     assert (r["n_eval_points"], r["n_events"]) == (112, 2) and abs(r["prevalence"] - 15 / 112) < 1e-15
     ag.to_frame(rows.free, "free")

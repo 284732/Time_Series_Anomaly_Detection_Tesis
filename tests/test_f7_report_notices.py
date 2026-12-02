@@ -226,7 +226,7 @@ def test_excluded_section_lists_register_unused_nan_and_dedup(report_stats, tmp_
     sec = md.split("## Dati esclusi o non usati", 1)[1]
     assert "nonfinite_cal" in sec and "machine-1-2" in sec and "exclude_machine_pair" in sec
     assert "no_events" in sec and "| pca | 7 |" in sec
-    assert "| integ_primary | 480 |" in sec
+    assert "| integ_primary | 510 |" in sec        # 480 + 30 righe vus_pr random (primary, ts_agg mean), F10
     assert "Dati esclusi o non usati" in tex
 
 

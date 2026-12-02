@@ -45,7 +45,8 @@ from src.utils.schema import ConfigError
 # contratto delle sue uscite: entra in ``analysis_id`` (D-72 B12).
 # 2 (F8 passo 4, D-74): livelli per modello (righe del modello di previsione solo window_time_agg = ts_agg = last, le
 # altre assenti e contate in analysis.json, chiave absent_rows); numeri dei modelli esistenti invariati.
-ANALYSIS_CODE_VERSION = 2
+# 3 (F10 passo 2, D-34): metrica vus_pr nella tabella free (una riga in più per combinazione); altre metriche invariate.
+ANALYSIS_CODE_VERSION = 3
 ANALYSIS_ID_LEN = 12
 
 SCENARIOS = _ts.SCENARIOS

@@ -445,6 +445,18 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
       predefiniti; `heavy_28k` 70,14 ms (66,54–79,42) e 69,84 ms (66,32–72,24), solo riportato.
     - **Esito:** c = 28,79 ms ≤ 40 ms → **copertura piena** (tutte le combinazioni della tabella `free`). Il punto C6
       della nota del 2026-12-02 su D-72 **non si applica**.
+    - **Correzione (2026-12-02, passo 2) della nota del passo 1a:** «gli incrementi non sono troncati a zero (TPR può
+      non essere monotona)» è sbagliato nella parte tra parentesi. Fatto della definizione, verificato da un test su
+      tutte le fixture: E_j, B_j ed existence_j non decrescono con j e (E + B)/(P + B/2) non decresce in E e in B
+      (E ≤ P), quindi **TPR è monotona non decrescente**; all'ultima soglia tutti i punti sono predetti, quindi TP ≥
+      P_new, tutti i segmenti sono toccati e **TPR finale = 1**. Di conseguenza «punto finale escluso» e «incrementi
+      negativi non troncati» non cambiano mai il valore di VUS-PR: si dichiarano come parte della definizione, senza
+      effetto.
+    - **Correzione (2026-12-02, passo 2; utente): caso `inverted_detector`.** La sua descrizione nello script e nel
+      file delle fixture («score più basso dentro gli eventi (incrementi di TPR anche negativi)») è sbagliata nella
+      parte tra parentesi: per il fatto sopra il caso **non produce incrementi negativi di TPR**. Resta valido come
+      detector invertito (score più basso dentro gli eventi, VUS-PR basso). Il file delle fixture non si rigenera; lo
+      script resta com'è, coerente con le fixture committate (`41eb0c1`).
     - **Costo stimato:** circa 45.000 chiamate per esperimento con la griglia di riferimento del piano F10, quindi
       circa **0,36 h di `analyze` in più per esperimento** (circa 0,72 h per i due). Il costo cresce con il numero di
       eventi delle macchine, non con la lunghezza della serie (`heavy_28k`, 100 eventi, costa circa 2,4 volte
@@ -2847,6 +2859,14 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **`ANALYSIS_CODE_VERSION` 2 → 3**, un solo aumento per VUS-PR e la tabella `machines` (passo 4 di F10); golden di
     F6 rigenerata dopo l'aumento.
   - **Documenti:** piano F10 (nota del 2026-12-02).
+- **Nota di revisione (2026-12-02, F10 passo 2, il testo sopra resta invariato; utente): due aumenti invece di uno.**
+  - **Cosa cambia:** `ANALYSIS_CODE_VERSION` 2 → 3 al passo 2 (VUS-PR) e 3 → 4 al passo 3 (tabella `machines`), ciascuno
+    con la golden di F6 rigenerata nello stesso passo; il passo 4 del piano F10 è assorbito nei passi 2 e 3. Sostituisce
+    «un solo aumento per VUS-PR e la tabella `machines`» della nota precedente.
+  - **Motivo:** le righe di VUS-PR cambiano la tabella `free` e `analysis.json`, quindi la golden di F6 fallisce già al
+    passo 2 se la versione non aumenta (regola della golden, D-72 B12); con un solo aumento la suite resterebbe rossa
+    tra il passo 2 e il passo 3. Unire i due passi è scartato (un passo troppo grande da rivedere).
+  - **Collegato:** `STATS_CODE_VERSION` 4 → 5 al passo 2 (nota del 2026-12-02 su D-73, passo 2).
 
 ### D-73 · Stadio di statistica e report (F7) — APPROVATA · 2026-11-16
 - **Decisione** (gli identificativi P1–P15 rimandano al piano F7):
@@ -3680,6 +3700,16 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     `machines`, nota del 2026-12-02 su D-72) e `stats` li legge come tabella d'ingresso, con lo sha256 in `stats.json`
     e nei componenti di `stats_id` come le altre tabelle. `TABLE_DESCRIPTORS` (P9) si estende da 2 a 4 descrittori.
   - **Documenti:** piano F10 (nota del 2026-12-02).
+- **Nota di revisione (2026-12-02, F10 passo 2, il testo sopra resta invariato; utente): `STATS_CODE_VERSION` 4 → 5
+  al passo 2.**
+  - **Cosa cambia:** l'aumento 4 → 5 avviene al passo 2 (VUS-PR); il passo 5 (c0 con l'opzione B, quattro descrittori)
+    porterà 5 → 6. Sostituisce «`STATS_CODE_VERSION` 4 → 5 (passo 5 di F10)» della nota C1 sopra.
+  - **Motivo:** il codice di `stats` cambia (`vus_pr` in `HIGHER_IS_BETTER` di `src/stats/decisions.py`, richiesto
+    da `FREE_METRICS ⊆ HIGHER_IS_BETTER`); e con le righe di VUS-PR cambiano le tabelle d'ingresso dell'ambiente
+    sintetico, quindi la loro forma d'identità in `stats.json`: la regola della golden di F7 rifiuterebbe la
+    riscrittura a versione invariata. Estendere quella regola è scartato (indebolirebbe un controllo).
+  - **`REPORT_CODE_VERSION`:** invariata, salvo che il report cambi uscite oltre a quanto segue dagli ingressi (da
+    verificare al passo 2).
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con

@@ -401,7 +401,7 @@ def test_absent_rows_are_counted_in_analysis_json(analysed):
         degenerate = int(((ae["ts_agg"] == "last") & (ae["window_time_agg"] == "mean")).sum())
         assert got["offline_ts_agg"][t] == offline > 0, t
         assert got["window_time_agg_degenerate"][t] == degenerate > 0, t
-    assert aj["analysis_code_version"] == 2 and aj["components"]["analysis_code_version"] == 2
+    assert aj["analysis_code_version"] == 3 and aj["components"]["analysis_code_version"] == 3     # 3: F10 passo 2
 
 
 def test_analysis_identity_reads_only_the_last_residuals(analysed):

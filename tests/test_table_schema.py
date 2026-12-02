@@ -102,7 +102,7 @@ def test_missing_or_extra_columns_are_errors(table):
 @pytest.mark.parametrize("col,value", [
     ("seed", 42.0), ("seed", True), ("deterministic", 1), ("value", "0.5"), ("machine", ""),
     ("model", "vae"), ("ts_agg", "median"), ("scenario", "context"), ("machine_role", "test"),
-    ("metric", "vus_pr"), ("prevalence", 1.5), ("n_events", -1),
+    ("metric", "auc_pr"), ("prevalence", 1.5), ("n_events", -1),          # metrica inesistente (vus_pr esiste da F10)
 ])
 def test_wrong_types_and_levels_are_errors(col, value):
     df = _free()

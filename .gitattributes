@@ -1,0 +1,2 @@
+# Fixture di riferimento di VUS-PR: byte esatti, nessuna conversione dei fine riga (F10 passo 2, D-34)
+tests/fixtures/vus_pr_reference.json -text

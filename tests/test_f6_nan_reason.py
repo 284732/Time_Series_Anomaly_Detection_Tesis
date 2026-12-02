@@ -84,7 +84,7 @@ def test_rows_carry_their_reason_and_counts_match_the_column():
         both = pd.concat([free[["value", "nan_reason", "metric"]], thr[["value", "nan_reason", "metric"]]])
         assert Counter(both["nan_reason"].dropna()) == rows.nan_reasons
         assert both.loc[both["nan_reason"].isna() & both["value"].isna(), "metric"].eq("detection_delay").all()
-    assert bad.nan_reasons == Counter({"nonfinite_residual_cal": 48})
+    assert bad.nan_reasons == Counter({"nonfinite_residual_cal": 50})        # 2 × (6 free + 19 thr), vus_pr da F10
 
 
 def test_undetected_delay_is_nan_without_reason():

@@ -35,7 +35,7 @@
   "sensitivity/tables/rq4_fpr_terms.csv.gz": "ec7af7e74e9bc1782d2bb0ff7a6b2af7047c8abe026cac0c4cd38ff7738dcb6a",
   "sensitivity/tables/rq4_offset.csv.gz": "848c7969644e3a427d7b437d1a740fc8b7f003e2080fe862ba50385da44b649c",
   "sensitivity/tables/rq4_offset_summary.csv.gz": "5009e626c2ea81566e10992ffc4610142cb9bca0a624e83cc57ff03052fed2f0",
-  "stats.json (normalizzato)": "e2061a3223b633411a387a5e6c138cad1dfe142891402ca407e5b63f04c812bd",
+  "stats.json (normalizzato)": "0f1c11f42d768d4472d1b54c4eaaa1f9181a6b9df031a37ac85399f5f382ae5d",
   "tables/descriptives.csv.gz": "ef666b169f17820230c5a49d52aaa9ec810c321eb0dd4ab4a234329216fc5cc0",
   "tables/diagnostic_integ_primary_free.csv.gz": "013c932866a994123a8ef391281a248266cbc45e772bbb3724ee30e3a544832b",
   "tables/diagnostic_integ_primary_thr.csv.gz": "16474ad5c68fa73409e897bc3cc06816108779fd278d93f5f186b4573875ba31",
@@ -66,15 +66,15 @@
   "tables/rq4_offset_summary.csv.gz": "01c049ecd335ba01544ae6ea0f0914dcff507522e318b79cf84a62d6a8212986"
  },
  "input_analysis_code_versions": {
-  "integ_primary": 2,
-  "integ_scaler": 2
+  "integ_primary": 3,
+  "integ_scaler": 3
  },
  "outputs": {
   "sensitivity/tables/descriptives.csv.gz": "332ec7d338e9880cf1fa89680c9ad3b0d4e8c78e42bd4d4a53fb55ba300e3179",
-  "sensitivity/tables/diagnostic_integ_primary_free.csv.gz": "1427cd54cb688fdfc49c9e3b5f8e6f9177d8065064edd37918375a5010d169a3",
-  "sensitivity/tables/diagnostic_integ_primary_thr.csv.gz": "c17f7e596ba3241d4e270f80eef250738c156208c4d30361560584cf95d7a581",
-  "sensitivity/tables/diagnostic_integ_scaler_free.csv.gz": "a293624d1d1280ac3bc57257133bf3d775d40bcb1f770e1cad07083da032e3cc",
-  "sensitivity/tables/diagnostic_integ_scaler_thr.csv.gz": "e40759f93d5ebc93ec09e822b4664621fef03ef1e0ece2bd7d73574504c5620d",
+  "sensitivity/tables/diagnostic_integ_primary_free.csv.gz": "92df6564970ea4014678cfc3b380959daea474c00a89f7e1dd5a11ad5a348443",
+  "sensitivity/tables/diagnostic_integ_primary_thr.csv.gz": "9b55152c89e53eb0e9ee08c4ebf72c9be0f5abf5948bebf5973fc51ca61176a8",
+  "sensitivity/tables/diagnostic_integ_scaler_free.csv.gz": "8622b981fe57c05cb272a98f13cb40831a94f60fcacab2964659866ebca237e4",
+  "sensitivity/tables/diagnostic_integ_scaler_thr.csv.gz": "cb441aa064738619b20b725accc1b9300af69c379d1299b67e55b6d266bcef14",
   "sensitivity/tables/exclusions.csv.gz": "eb7d56ca4e89517e5d6728494646373fb36ad7fa8158803a7e4a6bb1e2d79f73",
   "sensitivity/tables/machine_table.csv.gz": "35229727bf0b927196e972244fc62631a9b3e5de6db66b85aa938c57dd957486",
   "sensitivity/tables/rq1a_measure_inversions.csv.gz": "0f09ffefaef67ff953d9a4cf1cb78d3d65e8d0864d817796e0d0f034bd09368e",
@@ -98,12 +98,12 @@
   "sensitivity/tables/rq4_fpr_terms.csv.gz": "e6330a32fa605f3f838c5c500b7ca93b0c166cb36ceec04f4b037071c4737a8a",
   "sensitivity/tables/rq4_offset.csv.gz": "df8acb56391dded6c3764ba8d23d9c0a2d1666c7aa501d448fcecba3a810a576",
   "sensitivity/tables/rq4_offset_summary.csv.gz": "11dea09ca5cb8d358d2920d1207e5b2bac1765bdceda44fb0358708bc51e5e50",
-  "stats.json (normalizzato)": "90c406ab7d5ab6684a1566a7438db2037a88d750a19ed76732a36579e2012c13",
+  "stats.json (normalizzato)": "8f4a6c61c0442b85011814e2601a5efc9c36cc2b3d976c126f19a36de71c5aad",
   "tables/descriptives.csv.gz": "c4a0a9e7dc1f084e7a1d7ed4211d5a980de0033a94e9f481321baacbde32f574",
-  "tables/diagnostic_integ_primary_free.csv.gz": "b66feb40cfea2bad171e631113ff369f3a869f414de2c58008e9966ee714eb55",
-  "tables/diagnostic_integ_primary_thr.csv.gz": "23fc347c42ddbb36ec3972241eb18bb940f2427be3eaad7fcf77fb4c160eb5d0",
-  "tables/diagnostic_integ_scaler_free.csv.gz": "29a7dfea5dcd379f77e98ac3cc78a3d3f4e936f960210f2ad6366c8569fc167c",
-  "tables/diagnostic_integ_scaler_thr.csv.gz": "a18d69e601c8b4c4fdbab61c5250286cd379cfdf720941a6c221c481eb279502",
+  "tables/diagnostic_integ_primary_free.csv.gz": "acc0c473bbed51479233a4627d853865802058f7b3755aa1f93d909a81684ad7",
+  "tables/diagnostic_integ_primary_thr.csv.gz": "41661975ebc21af928131aa26220a04047adacdccd91d9c368ca7bb05e40af0f",
+  "tables/diagnostic_integ_scaler_free.csv.gz": "f1625cd7744caf330cd9e1ba699adb07067f00f6c7cf9be75a7f3856f5396d40",
+  "tables/diagnostic_integ_scaler_thr.csv.gz": "a214e84b9f6b73a648a3351854f45bf68e42245adec12faf8a1add3054d862d3",
   "tables/exclusions.csv.gz": "eb7d56ca4e89517e5d6728494646373fb36ad7fa8158803a7e4a6bb1e2d79f73",
   "tables/machine_table.csv.gz": "256729c7fa5b26eb8c41690a8df7c9d476111f11e55a2322acc032a0dc99a2d8",
   "tables/rq1a_measure_inversions.csv.gz": "77adf58a43b25c31ba47efca6a6d37c8ed08782abc40a38084724abc0f85a9b8",
@@ -145,5 +145,5 @@
    "components"
   ]
  },
- "stats_code_version": 4
+ "stats_code_version": 5
 }

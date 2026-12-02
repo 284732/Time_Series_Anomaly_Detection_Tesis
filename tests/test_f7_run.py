@@ -353,7 +353,7 @@ def test_sensitivity_block_publishes_the_exclude_fit_count(env, work):
     rep = run(env, work, raw=_sens_plan(env))
     doc = json.loads((rep.stats_dir / STATS_JSON).read_text(encoding="utf-8"))
     assert doc["sensitivity"]["n_exclude_fit_cases"] == rn.exclude_fit_cases(doc["filter"])
-    assert doc["stats_code_version"] == sp.STATS_CODE_VERSION == 4
+    assert doc["stats_code_version"] == sp.STATS_CODE_VERSION == 5                    # 5: F10 passo 2
 
 
 

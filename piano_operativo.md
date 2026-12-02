@@ -1525,6 +1525,13 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       (nota «Fatto» del passo 8);
     - dalle note di F12: messaggio di log degli AE non addestrati («patience=5») e piano di analisi senza soglie che
       passa il validatore ma fa fallire `analyze` (note del 2026-11-24 e del 2026-11-27).
+  - **Nota (2026-12-02, da F10 passo 2, utente): `--check` della selezione.** Con VUS-PR nella tabella `free`
+    (`ANALYSIS_CODE_VERSION` 3) `src/tuning/selection.py::_absent_expected` ricalcola le righe assenti attese con il
+    codice corrente (6 righe `free` per combinazione invece di 5), mentre le analisi di F9 sono della versione 2:
+    `scripts/f9_select.py --check` sulle analisi reali di F9 si fermerebbe pur senza nessun cambiamento di F9.
+    `src/tuning` non si tocca (F9 chiusa): **il `--check` della selezione si ripete sul commit di F9** (`591adba`;
+    analisi e regole su `ca89fc8`). Lo stesso vale per gli altri script di F9 che rileggono le analisi con il codice
+    corrente.
 
 ### F10 — Congelamento del piano di analisi
 - **Obiettivo:** fissare RQ, δ e analisi prima di vedere i risultati ufficiali.
@@ -1614,6 +1621,10 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel
       registro dei file congelati e nella sezione di `docs/decisioni.md`; `complete: true` all'ultimo commit; dopo il
       congelamento `configs/base.yaml` non si tocca più.
+  - **Scostamento approvato (2026-12-02, passo 2; note su D-72 e D-73):** `ANALYSIS_CODE_VERSION` 2 → 3 e
+    `STATS_CODE_VERSION` 4 → 5 al passo 2 (VUS-PR), 3 → 4 al passo 3 e 5 → 6 al passo 5, ciascuno con le sue golden
+    rigenerate nello stesso passo; il passo 4 è assorbito nei passi 2 e 3. Motivo: la suite resta verde alla fine di
+    ogni passo. Esito del passo 1: copertura piena di VUS-PR (seconda misura, c = 28,79 ms, nota su D-34).
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
     nella covarianza; thread registrati in `run.json`); golden di F6, F7 e del report da rigenerare in passi separati,

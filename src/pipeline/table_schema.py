@@ -65,8 +65,8 @@ MACHINE_ROLES = ("dev", "eval")                      # D-08
 THRESHOLD_POLICIES = ("static_pct", "roll_quantile", "roll_robust_z", "oracle")
 ROLLING_POLICIES = ("roll_quantile", "roll_robust_z")
 
-# Metriche (D-34). VUS-PR si aggiunge qui quando è convalidata (prima di F10).
-FREE_METRICS = ("ap", "ap_norm", "roc_auc", "ap_over_p")
+# Metriche (D-34). VUS-PR aggiunta in F10 passo 2, convalidata con le fixture di TSB-AD (nota su D-34).
+FREE_METRICS = ("ap", "ap_norm", "roc_auc", "ap_over_p", "vus_pr")
 FREE_DIAGNOSTIC_METRICS = ("best_f1_oracle",)
 THR_METRICS = ("f1", "precision", "recall", "fpr", "false_alarms_per_1440", "event_recall",
                "detection_delay", "fa_segments")

@@ -25,7 +25,8 @@ import pandas as pd
 from src.stats import plan as sp
 
 OUTCOMES = ("superior", "equivalent", "inferior", "inconclusive")
-HIGHER_IS_BETTER = ("ap", "ap_norm", "roc_auc", "ap_over_p", "f1", "precision", "recall", "event_recall")
+HIGHER_IS_BETTER = ("ap", "ap_norm", "roc_auc", "ap_over_p", "vus_pr", "f1", "precision", "recall",
+                    "event_recall")                  # vus_pr: F10 passo 2, D-34
 IDENTITY = ("model", "config_id", "window_time_agg", "sensor_agg", "normalizer")
 COLUMNS = IDENTITY + ("outcome", "lower", "upper", "ci_level", "delta", "m", "alpha", "metric")
 

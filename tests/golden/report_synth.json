@@ -10,10 +10,10 @@
  },
  "identity_outputs": {
   "report.json (normalizzato)": "da4745d5fba4f178d11668d560bd3950ba43bea457c332236aa6d03aa26b268e",
-  "report.md": "eea0e98e68d5716cddbea69514a78eca596a166a03822db92c9c9724d6ee8c9e",
-  "report.tex": "045b0d274d3dc6f83f569d4b726f9472b1ef35b34c7f5b0c77111c8da2872fc1",
-  "tables/dedup_removed.md": "f3f5d6eab048d1ec52d28a208b5040affe9ce97898b8035d91e7c86b672caf54",
-  "tables/dedup_removed.tex": "bb801461ae893b91f005739cdaa4ff46db04772cd3cd7d2c06550a2a9612bbab",
+  "report.md": "0009fac9f5dc3d8377a5369229b0829ab4c971e9e617312ee0db539b9f42cafc",
+  "report.tex": "c84faabe9cfb488193f1d471e8c8276f67dd000ade745846ab368d1f6908f101",
+  "tables/dedup_removed.md": "ad8ef0e08417bbf5b577ce7e870ea3e3eeab11b8b51dca5ea96717a636cc40e3",
+  "tables/dedup_removed.tex": "c6520525cf4e96f9b2158f93f84a596527219df2d37fd49ca3a0ade36eb65fb1",
   "tables/descriptives_0.csv": "ab3764e07ef62a2fefc043ce3ec67175108f1ee28050b431456b84da34603151",
   "tables/descriptives_0.md": "c5ef7cf1e8f71590c3ba828b5206e74a19f0fc998b455b0a61e116d143a22e36",
   "tables/descriptives_0.tex": "40cf7b3fb8f14ab4f97a0a32e3b77cecf9bbd7215d99b1da5aa57b2409a3bf19",
@@ -73,20 +73,20 @@
   "tables/units.tex": "21b686c2687c7d52f725bb75ea6bd61455dc49eec583174d67e5acdf8ddddbcf"
  },
  "input_analysis_code_versions": {
-  "integ_primary": 2,
-  "integ_scaler": 2
+  "integ_primary": 3,
+  "integ_scaler": 3
  },
  "outputs": {
   "report.json (normalizzato)": "da4745d5fba4f178d11668d560bd3950ba43bea457c332236aa6d03aa26b268e",
-  "report.md": "2028fedaa872e28b371497f339b52bf5326a316faccb4d8b2cd2ccd1837a8f24",
-  "report.tex": "3d613563875663250034a180429f6e9841b76443e2b8687cf3fe2e64903b9a84",
-  "tables/dedup_removed.md": "f3f5d6eab048d1ec52d28a208b5040affe9ce97898b8035d91e7c86b672caf54",
-  "tables/dedup_removed.tex": "bb801461ae893b91f005739cdaa4ff46db04772cd3cd7d2c06550a2a9612bbab",
+  "report.md": "78550ed6ca2e8b0d9888965112b501a6df86ff146a747f8ac1ac1183867c3cd8",
+  "report.tex": "270b7ce6624333391400d823300df0a8c5d9188a540ca8e8d72da80c3acb1cb9",
+  "tables/dedup_removed.md": "ad8ef0e08417bbf5b577ce7e870ea3e3eeab11b8b51dca5ea96717a636cc40e3",
+  "tables/dedup_removed.tex": "c6520525cf4e96f9b2158f93f84a596527219df2d37fd49ca3a0ade36eb65fb1",
   "tables/descriptives_0.csv": "ab3764e07ef62a2fefc043ce3ec67175108f1ee28050b431456b84da34603151",
   "tables/descriptives_0.md": "c5ef7cf1e8f71590c3ba828b5206e74a19f0fc998b455b0a61e116d143a22e36",
   "tables/descriptives_0.tex": "40cf7b3fb8f14ab4f97a0a32e3b77cecf9bbd7215d99b1da5aa57b2409a3bf19",
-  "tables/inputs.md": "86ee00946fe6f92a1c1a546056628cc71b6c8c5f828f66a61dc29f3aef38a699",
-  "tables/inputs.tex": "a231469e3910b36623440394642e0a695d5ec0ad37ab9bb4f8eeaa8e7d70c36f",
+  "tables/inputs.md": "32c9277793110c8f0cac4bdbfdfc5536176dd3d64aa06208d88c8819a1a927da",
+  "tables/inputs.tex": "14f089a1631f96e14c82bdb91913c6177db3c827861276a75dbfb07eb1f7dfec",
   "tables/rq1a_measure_inversions.csv": "a0676455016c61210bfda08b68b52899ec206f11dc429ae312dbeb1db3ef3124",
   "tables/rq1a_measure_inversions.md": "8648348e5fba7af2883f1a7263a052aee9cda24abd87e1a024a77b1494cc0eb8",
   "tables/rq1a_measure_inversions.tex": "32bd564ffeeeea914152f74d4beda935bb43d89d0718edb411ace10ac116401b",
@@ -147,5 +147,5 @@
   "stats_plan_sha256",
   "files"
  ],
- "stats_code_version": 4
+ "stats_code_version": 5
 }

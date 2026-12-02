@@ -241,9 +241,10 @@ def test_forecaster_absent_rows_are_not_nan(grid, plan):
     r = combos[combos["family"] == "lstm_forecaster"]
     assert len(r) == 14 and set(r["window_time_agg"]) == {"last"}
     assert (r["n_absent_combos"] == 7).all() and (r["n_nan"] == 0).all() and r["selectable"].all()
-    # assenze per fit a mano: 7 coppie × righe free per combinazione (4 metriche + 1 diagnostica)
+    # assenze per fit a mano: 7 coppie × righe free per combinazione (5 metriche con vus_pr, F10; + 1 diagn.)
     exp = sel._absent_expected(plan, "lstm_forecaster", 1)
-    assert exp["window_time_agg_degenerate"]["free"] == 7 * 5 and list(exp) == ["window_time_agg_degenerate"]
+    assert exp["window_time_agg_degenerate"]["free"] == 7 * 6
+    assert list(exp) == ["window_time_agg_degenerate"]
     assert sel._absent_expected(plan, "conv_autoencoder", 6) == {} and sel._absent_expected(plan, "rolling_zscore", 6) == {}
 
 

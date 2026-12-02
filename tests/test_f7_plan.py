@@ -674,7 +674,7 @@ def test_rq2_metric_free_when_exploratory_and_ap_norm_when_official(metric):
     sp.validate_stats_plan(_official())
 
 
-@pytest.mark.parametrize("metric", ["best_f1_oracle", "f1", "vus_pr"])
+@pytest.mark.parametrize("metric", ["best_f1_oracle", "f1", "auc_pr"])    # auc_pr inesistente (vus_pr da F10)
 def test_rq2_metric_must_be_a_non_diagnostic_free_metric(metric):
     p = _plan()
     p["rq2"]["metric"] = metric
