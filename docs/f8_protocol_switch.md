@@ -728,3 +728,25 @@ e negativi. Per verificarlo servono le label: non fatto.
   - VUS-PR non è disponibile (D-34);
   - l'oracolo è un limite superiore diagnostico;
   - con un solo evento (2-8) e tre eventi (3-11) l'AP di una macchina è molto sensibile all'ordine di pochi punti.
+
+## 7. Descrittive delle macchine di sviluppo
+
+Solo le 6 macchine di sviluppo (D-51); nessuna macchina di valutazione. Valori dello scenario `primary` sul test (primi
+e ultimi W−1 punti esclusi, D-20, D-22), uguali per tutti i modelli e i seed:
+- `n_eval_points`: punti della regione valutata;
+- `n_events`: segmenti anomali contigui nella regione;
+- `prevalence`: frazione di punti anomali nella regione.
+
+| macchina | `n_eval_points` | `n_events` | `prevalence` |
+|---|---|---|---|
+| machine-1-1 | 28.281 | 8 | 0,0953 |
+| machine-1-7 | 23.499 | 13 | 0,1020 |
+| machine-2-6 | 28.545 | 8 | 0,0149 |
+| machine-2-8 | 23.505 | 1 | 0,0068 |
+| machine-3-11 | 28.498 | 3 | 0,0069 |
+| machine-3-8 | 28.506 | 6 | 0,0481 |
+
+**Fonte:** analisi V1 canonica `d538a64944dd` (`split3`, scenario `primary`), `tables/free.csv.gz` in
+`store/runs/exploratory/protocol_switch_dev_v1_canonical/analyses/d538a64944dd/`. Le analisi `523248b05cea` (V1 con
+contesto, scenario `primary`) e `06547f6cf48b` (`f9_split_60_20_20`) danno gli stessi valori (calcolo di Claude del
+2026-12-03: terne uguali per macchina, prevalenza arrotondata qui a 4 decimali).
