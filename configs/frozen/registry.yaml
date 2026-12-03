@@ -1,0 +1,8 @@
+# Registro dei file congelati di F10 (nota del 2026-12-02 su D-09, C5), letto da src/utils/frozen.py.
+# Ogni stadio kind: official (fit, analyze, stats) si rifiuta se questo file manca, se complete non è true o se un
+# hash non coincide. Le voci si scrivono al passo 9 di F10, nell'ordine config → piano di analisi → piano statistico;
+# complete: true solo all'ultimo commit. Il registro non entra in nessun hash.
+format: 1
+complete: false
+experiments: []
+stats_plan: null

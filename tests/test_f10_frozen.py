@@ -1,0 +1,315 @@
+"""
+F10 passo 6a: registro dei file congelati (``configs/frozen/registry.yaml``, ``src/utils/frozen.py``; nota del
+2026-12-02 su D-09, C5).
+
+Repository sintetico in ``tmp_path`` con due esperimenti ``official`` / ``official_tau0`` (config generate da una
+config di tuning, solo i campi necessari cambiati), un piano di analisi e un piano statistico; nessun dato letto,
+nessun fit. Coperti: registro reale (valido, non completo), registro assente, non completo, malformato, hash diversi
+per ogni tipo di file, incoerenza tra ``inputs`` del piano statistico e registro, controlli propri degli stadi,
+nessun import di torch, registro fuori dai moduli che calcolano le identità.
+"""
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from src.stats import plan as sp
+from src.utils import analysis_plan as ap
+from src.utils import config as cfgmod
+from src.utils import frozen
+from tests import test_f7_plan as tp
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC_EXPERIMENT = ROOT / "configs" / "experiments" / "tuning" / "slot_1.yaml"
+SRC_ANALYSIS = ROOT / "configs" / "analysis" / "tuning.yaml"
+EXP_CFG = {"official": "configs/experiments/official/official.yaml",
+           "official_tau0": "configs/experiments/official/official_tau0.yaml"}
+ANALYSIS = "configs/analysis/official.yaml"
+STATS = "configs/stats/official.yaml"
+
+
+def _write_yaml(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def _experiment(name: str, min_range: float) -> dict:
+    raw = cfgmod.load_yaml_strict(SRC_EXPERIMENT)
+    raw["experiment"] = {"name": name, "kind": "official", "seeds": [42, 43, 44, 45, 46]}
+    raw["preprocessing"]["min_range"] = min_range
+    return raw
+
+
+def _stats_plan(registered: dict) -> dict:
+    """Piano d'esempio di F7 in forma official, con gli esperimenti del repository sintetico."""
+    text = json.dumps(tp._official()).replace(tp.EXP_P, "official").replace(tp.EXP_S, "official_tau0")
+    plan = json.loads(text)
+    plan["inputs"] = [{"experiment": n, "config_sha256": c, "plan_sha256": p} for n, (c, p) in registered.items()]
+    return plan
+
+
+def _hashes(root: Path) -> dict:
+    out = {}
+    for name, rel in EXP_CFG.items():
+        out[name] = (cfgmod.config_sha256(cfgmod.load_experiment(root / rel)),
+                     ap.plan_sha256(ap.load_analysis_plan(root / ANALYSIS)))
+    return out
+
+
+def _registry(root: Path, complete: bool = True) -> dict:
+    h = _hashes(root)
+    return {"format": 1, "complete": complete,
+            "experiments": [{"name": n, "config": EXP_CFG[n], "config_sha256": c, "analysis_plan": ANALYSIS,
+                             "plan_sha256": p} for n, (c, p) in h.items()],
+            "stats_plan": {"path": STATS,
+                           "stats_plan_sha256": sp.stats_plan_sha256(sp.load_stats_plan(root / STATS))}}
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """Repository sintetico con i file congelati e un registro completo e coerente."""
+    root = tmp_path / "repo"
+    _write_yaml(root / EXP_CFG["official"], _experiment("official", 0.02))
+    _write_yaml(root / EXP_CFG["official_tau0"], _experiment("official_tau0", 0.0))
+    _write_yaml(root / ANALYSIS, cfgmod.load_yaml_strict(SRC_ANALYSIS))
+    _write_yaml(root / STATS, _stats_plan(_hashes(root)))
+    _write_yaml(frozen.registry_path(root), _registry(root))
+    return root
+
+
+def _set_registry(root: Path, data) -> None:
+    _write_yaml(frozen.registry_path(root), data)
+
+
+# ---------------------------------------------------------------- registro reale
+def test_real_registry_is_valid_not_complete_and_consistent():
+    reg = frozen.load_registry(ROOT)
+    assert reg.complete is False
+    frozen.verify_files(ROOT, reg)                       # voci non nulle coerenti con i file (vuoto al passo 6)
+    with pytest.raises(frozen.FrozenError, match="non completo"):
+        frozen.verify(ROOT)
+
+
+def test_frozen_error_is_a_config_error_and_maps_to_exit_code_2():
+    from src import cli
+    from src.utils.schema import ConfigError
+    assert issubclass(frozen.FrozenError, ConfigError)
+    assert ConfigError in cli.INVALID_ERRORS and ConfigError in cli.STATS_INVALID
+
+
+# ---------------------------------------------------------------- registro assente, non completo, valido
+def test_consistent_complete_registry_is_accepted(repo):
+    reg = frozen.verify(repo)
+    assert [e.name for e in reg.experiments] == ["official", "official_tau0"]
+    cfg = cfgmod.load_experiment(repo / EXP_CFG["official"])
+    assert frozen.check_experiment(reg, cfg).config == EXP_CFG["official"]
+    assert frozen.check_analysis_plan(reg, cfg, ap.load_analysis_plan(repo / ANALYSIS)).name == "official"
+    assert frozen.check_stats_plan(reg, sp.load_stats_plan(repo / STATS)).path == STATS
+
+
+def test_missing_registry_is_refused(repo):
+    frozen.registry_path(repo).unlink()
+    with pytest.raises(frozen.FrozenError, match="assente"):
+        frozen.verify(repo)
+
+
+def test_incomplete_registry_is_refused(repo):
+    reg = _registry(repo, complete=False)
+    _set_registry(repo, reg)
+    frozen.verify_files(repo, frozen.load_registry(repo))          # coerente, ma non completo
+    with pytest.raises(frozen.FrozenError, match="non completo"):
+        frozen.verify(repo)
+
+
+def test_empty_registry_written_at_step_6_parses():
+    reg = frozen.parse_registry({"format": 1, "complete": False, "experiments": [], "stats_plan": None})
+    assert reg.experiments == () and reg.stats_plan is None
+
+
+# ---------------------------------------------------------------- registro malformato
+def _mut(path, value):
+    def f(d):
+        target = d
+        for k in path[:-1]:
+            target = target[k]
+        if value is _DEL:
+            del target[path[-1]]
+        else:
+            target[path[-1]] = value
+    return f
+
+
+_DEL = object()
+MALFORMED = {
+    "unknown_top_key": _mut(("extra",), 1),
+    "missing_top_key": _mut(("stats_plan",), _DEL),
+    "format_2": _mut(("format",), 2),
+    "format_bool": _mut(("format",), True),
+    "complete_str": _mut(("complete",), "true"),
+    "experiments_not_list": _mut(("experiments",), {}),
+    "unknown_experiment_key": _mut(("experiments", 0, "seed"), 42),
+    "missing_experiment_key": _mut(("experiments", 0, "plan_sha256"), _DEL),
+    "sha_short": _mut(("experiments", 0, "config_sha256"), "a" * 63),
+    "sha_upper": _mut(("experiments", 0, "config_sha256"), "A" * 64),
+    "abs_posix": _mut(("experiments", 0, "config"), "/configs/x.yaml"),
+    "abs_drive": _mut(("experiments", 0, "config"), "C:/configs/x.yaml"),
+    "drive_relative": _mut(("experiments", 0, "config"), "C:configs/x.yaml"),
+    "backslash": _mut(("experiments", 0, "config"), "configs\\x.yaml"),
+    "dotdot": _mut(("experiments", 0, "config"), "configs/../x.yaml"),
+    "not_normalized": _mut(("experiments", 0, "config"), "configs//x.yaml"),
+    "bad_name": _mut(("experiments", 0, "name"), "a/b"),
+    "duplicate_name": _mut(("experiments", 1, "name"), "official"),
+    "duplicate_config": _mut(("experiments", 1, "config"), EXP_CFG["official"]),
+    "plan_path_without_sha": _mut(("experiments", 0, "plan_sha256"), None),
+    "stats_plan_before_analysis_plans": lambda d: d["experiments"][0].update(analysis_plan=None, plan_sha256=None),
+    "complete_without_stats_plan": _mut(("stats_plan",), None),
+    "stats_plan_unknown_key": _mut(("stats_plan", "extra"), 1),
+    "stats_plan_bad_sha": _mut(("stats_plan", "stats_plan_sha256"), "x"),
+    "same_file_two_roles": _mut(("stats_plan", "path"), ANALYSIS),
+    "config_as_analysis_plan": _mut(("experiments", 1, "analysis_plan"), EXP_CFG["official"]),
+}
+
+
+def test_same_analysis_plan_for_two_experiments_is_allowed(repo):
+    reg = frozen.parse_registry(_registry(repo))
+    assert {e.analysis_plan for e in reg.experiments} == {ANALYSIS}
+
+
+@pytest.mark.parametrize("case", sorted(MALFORMED))
+def test_malformed_registry_is_refused(repo, case):
+    reg = _registry(repo)
+    frozen.parse_registry(copy.deepcopy(reg))                      # controllo: la base è valida
+    MALFORMED[case](reg)
+    with pytest.raises(frozen.FrozenError):                        # già nella validazione pura
+        frozen.parse_registry(copy.deepcopy(reg))
+    _set_registry(repo, reg)
+    with pytest.raises(frozen.FrozenError):
+        frozen.verify(repo)
+
+
+def test_registry_with_duplicate_yaml_key_or_not_a_mapping_is_refused(repo):
+    path = frozen.registry_path(repo)
+    path.write_text("format: 1\nformat: 1\ncomplete: true\nexperiments: []\nstats_plan: null\n", encoding="utf-8")
+    with pytest.raises(frozen.FrozenError, match="duplicata"):
+        frozen.verify(repo)
+    path.write_text("- 1\n", encoding="utf-8")
+    with pytest.raises(frozen.FrozenError, match="mappa"):
+        frozen.verify(repo)
+
+
+# ---------------------------------------------------------------- hash diversi e incoerenze
+def _edit_yaml(path: Path, fn) -> None:
+    data = cfgmod.load_yaml_strict(path)
+    fn(data)
+    _write_yaml(path, data)
+
+
+@pytest.mark.parametrize("what", ["config", "config_tau0", "analysis_plan", "stats_plan"])
+def test_registered_file_changed_after_freezing_is_refused(repo, what):
+    if what == "config":
+        _edit_yaml(repo / EXP_CFG["official"], lambda d: d["experiment"].__setitem__("seeds", [42, 43, 44, 45]))
+    elif what == "config_tau0":
+        _edit_yaml(repo / EXP_CFG["official_tau0"], lambda d: d["preprocessing"].__setitem__("min_range", 0.01))
+    elif what == "analysis_plan":
+        _edit_yaml(repo / ANALYSIS, lambda d: d.__setitem__("ts_aggs", ["last", "mean"]))
+    else:
+        _edit_yaml(repo / STATS, lambda d: d["rq2"].__setitem__("delta", 0.04))
+    with pytest.raises(frozen.FrozenError, match="incoerente"):
+        frozen.verify(repo)
+
+
+def test_comments_and_yaml_format_do_not_change_the_registered_hash(repo):
+    path = repo / EXP_CFG["official"]
+    data = cfgmod.load_yaml_strict(path)
+    path.write_text("# commento\n" + yaml.safe_dump(data, sort_keys=True, default_flow_style=True), encoding="utf-8")
+    frozen.verify(repo)
+
+
+def test_registered_file_missing_is_refused(repo):
+    (repo / ANALYSIS).unlink()
+    with pytest.raises(frozen.FrozenError, match="non caricabile"):
+        frozen.verify(repo)
+
+
+def test_registered_config_with_other_name_or_kind_is_refused(repo):
+    _edit_yaml(repo / EXP_CFG["official"], lambda d: d["experiment"].__setitem__("kind", "exploratory"))
+    reg = _registry(repo)                                          # hash aggiornato: resta il kind
+    _set_registry(repo, reg)
+    with pytest.raises(frozen.FrozenError, match="experiment.kind"):
+        frozen.verify(repo)
+    _edit_yaml(repo / EXP_CFG["official"], lambda d: d["experiment"].update(kind="official", name="altro"))
+    _set_registry(repo, _registry(repo))
+    with pytest.raises(frozen.FrozenError, match="experiment.name"):
+        frozen.verify(repo)
+
+
+def test_exploratory_stats_plan_is_refused(repo):
+    _edit_yaml(repo / STATS, lambda d: d["stats"].__setitem__("kind", "exploratory"))
+    _set_registry(repo, _registry(repo))
+    with pytest.raises(frozen.FrozenError, match="stats.kind"):
+        frozen.verify(repo)
+
+
+@pytest.mark.parametrize("case", ["config_hash", "plan_hash", "missing_experiment"])
+def test_stats_plan_inputs_must_equal_registered_experiments(repo, case):
+    h = _hashes(repo)
+    if case == "config_hash":
+        h["official"] = ("e" * 64, h["official"][1])
+    elif case == "plan_hash":
+        h["official_tau0"] = (h["official_tau0"][0], "e" * 64)
+    else:
+        del h["official_tau0"]
+    plan = _stats_plan(h)
+    if case == "missing_experiment":                               # livello di preproc tolto per restare valido
+        plan["rq1b"]["blocks"][0]["factors"]["preproc"] = ["official"]
+    _write_yaml(repo / STATS, plan)
+    _set_registry(repo, _registry(repo))
+    with pytest.raises(frozen.FrozenError, match="inputs"):
+        frozen.verify(repo)
+
+
+# ---------------------------------------------------------------- controlli propri degli stadi
+def test_stage_checks_refuse_unregistered_or_different_files(repo):
+    reg = frozen.verify(repo)
+    cfg = cfgmod.load_experiment(repo / EXP_CFG["official"])
+    other = copy.deepcopy(cfgmod.load_yaml_strict(repo / EXP_CFG["official"]))
+    other["experiment"]["seeds"] = [42]
+    _write_yaml(repo / "other.yaml", other)
+    with pytest.raises(frozen.FrozenError, match="config_sha256"):
+        frozen.check_experiment(reg, cfgmod.load_experiment(repo / "other.yaml"))
+    renamed = copy.deepcopy(other)
+    renamed["experiment"]["name"] = "non_registrato"
+    _write_yaml(repo / "renamed.yaml", renamed)
+    with pytest.raises(frozen.FrozenError, match="non registrato"):
+        frozen.check_experiment(reg, cfgmod.load_experiment(repo / "renamed.yaml"))
+    plan = ap.validate_plan(dict(cfgmod.load_yaml_strict(repo / ANALYSIS), ts_aggs=["mean"]))
+    with pytest.raises(frozen.FrozenError, match="plan_sha256"):
+        frozen.check_analysis_plan(reg, cfg, plan)
+    raw = cfgmod.load_yaml_strict(repo / STATS)
+    raw["rq2"]["delta"] = 0.04
+    with pytest.raises(frozen.FrozenError, match="stats_plan_sha256"):
+        frozen.check_stats_plan(reg, sp.validate_stats_plan(raw))
+
+
+# ---------------------------------------------------------------- isolamento
+def test_importing_frozen_does_not_load_torch():
+    code = "import sys, src.utils.frozen; print('torch' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
+
+
+IDENTITY_MODULES = ["src/utils/config.py", "src/utils/schema.py", "src/utils/analysis_plan.py",
+                    "src/pipeline/fit_plan.py", "src/stats/plan.py", "src/stats/inputs.py"]
+
+
+@pytest.mark.parametrize("rel", IDENTITY_MODULES)
+def test_registry_stays_outside_the_modules_that_compute_identities(rel):
+    """``fit_key``, ``config_sha256``, ``plan_sha256``, ``analysis_id``, ``stats_plan_sha256`` e ``stats_id`` si
+    calcolano in moduli che non conoscono il registro."""
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    assert "utils.frozen" not in text and "import frozen" not in text and "registry.yaml" not in text
