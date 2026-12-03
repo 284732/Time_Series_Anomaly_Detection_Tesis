@@ -19,9 +19,13 @@ Ordine di congelamento (config → piano di analisi → piano statistico) impost
 nullo richiede tutti i piani di analisi; ``complete: true`` richiede ``stats_plan`` e almeno un esperimento.
 
 «Hash del file» = hash canonico della forma risolta, lo stesso di D-73 P6: ``config_sha256`` (``base.yaml``,
-``models/*.yaml`` ed esperimento uniti), ``plan_sha256``, ``stats_plan_sha256``. Le config si ricaricano con
-``config.load_experiment`` e i suoi default (``configs/base.yaml`` e ``configs/models`` del repository del codice),
-gli stessi della CLI: in produzione ``repo_root`` coincide con la radice del codice.
+``models/*.yaml`` ed esperimento uniti), ``plan_sha256``, ``stats_plan_sha256``.
+
+Una sola radice (revisione di 6a, utente, 2026-12-03): registro, file registrati, ``configs/base.yaml`` e
+``configs/models`` si risolvono tutti da ``repo_root`` (``load_experiment`` di questo modulo), sia in ``verify`` sia
+nei controlli propri degli stadi, che ricaricano il file registrato e lo confrontano anche con l'oggetto in uso.
+Gli stadi ``official`` caricano la config con ``load_experiment(repo_root, path)`` (passo 6b). La CLI passa
+``repo_root`` = radice del codice, quindi in produzione i default di ``config.load_experiment`` coincidono.
 
 Il registro non entra in nessun hash (``fit_key``, ``config_sha256``, ``plan_sha256``, ``stats_plan_sha256``,
 ``analysis_id``, ``stats_id``): lo leggono solo gli stadi ``kind: official``. Nessun import di torch (lo stadio di
@@ -181,11 +185,24 @@ def load_registry(repo_root: Union[str, Path]) -> FrozenRegistry:
         raise FrozenError(f"{path}: {exc}") from None
 
 
+def base_path(repo_root: Union[str, Path]) -> Path:
+    return Path(repo_root) / "configs" / "base.yaml"
+
+
+def models_dir(repo_root: Union[str, Path]) -> Path:
+    return Path(repo_root) / "configs" / "models"
+
+
+def load_experiment(repo_root: Union[str, Path], path: Union[str, Path]):
+    """Config risolta con ``base.yaml`` e ``configs/models`` di ``repo_root`` (una sola radice con il registro)."""
+    return cfgmod.load_experiment(path, base_path=base_path(repo_root), models_dir=models_dir(repo_root))
+
+
 def _load_config(repo_root: Path, rel: str):
     path = repo_root / rel
     if not path.is_file():
         raise FrozenError(f"config registrata inesistente: {path}")
-    return cfgmod.load_experiment(path)
+    return load_experiment(repo_root, path)
 
 
 def verify_files(repo_root: Union[str, Path], reg: FrozenRegistry) -> None:
@@ -248,34 +265,38 @@ def verify(repo_root: Union[str, Path]) -> FrozenRegistry:
 
 
 # ---------------------------------------------------------------- controlli propri di ogni stadio
-def check_experiment(reg: FrozenRegistry, cfg) -> FrozenExperiment:
-    """``fit`` (e ``analyze``): la config in uso ha lo hash della voce registrata con il suo nome."""
+def _same(what: str, in_use: str, registered: Optional[str], on_disk: Optional[str], where: Optional[str]) -> None:
+    """Oggetto in uso = voce del registro = file registrato ricaricato da ``repo_root``."""
+    if registered is None or not (in_use == registered == on_disk):
+        raise FrozenError(f"{what}: in uso {in_use}, registrato {registered}, file {where} ricaricato da repo_root "
+                          f"{on_disk} (nota su D-09, C5)")
+
+
+def check_experiment(reg: FrozenRegistry, cfg, repo_root: Union[str, Path]) -> FrozenExperiment:
+    """``fit`` (e ``analyze``): la config in uso, la voce registrata con il suo nome e il file registrato ricaricato
+    da ``repo_root`` hanno lo stesso ``config_sha256``."""
     e = reg.experiment(cfg.name)
-    got = cfgmod.config_sha256(cfg)
-    if got != e.config_sha256:
-        raise FrozenError(f"{cfg.name}: config_sha256 {got} diverso dal registrato {e.config_sha256} ({e.config}; "
-                          "nota su D-09, C5)")
+    on_disk = cfgmod.config_sha256(_load_config(Path(repo_root), e.config))
+    _same(f"{cfg.name}: config_sha256", cfgmod.config_sha256(cfg), e.config_sha256, on_disk, e.config)
     return e
 
 
-def check_analysis_plan(reg: FrozenRegistry, cfg, plan) -> FrozenExperiment:
-    """``analyze``: config e piano di analisi registrati per l'esperimento."""
-    e = check_experiment(reg, cfg)
-    got = ap.plan_sha256(plan)
-    if e.plan_sha256 is None or got != e.plan_sha256:
-        raise FrozenError(f"{cfg.name}: plan_sha256 {got} diverso dal registrato {e.plan_sha256} "
-                          f"({e.analysis_plan}; nota su D-09, C5)")
+def check_analysis_plan(reg: FrozenRegistry, cfg, plan, repo_root: Union[str, Path]) -> FrozenExperiment:
+    """``analyze``: config e piano di analisi registrati per l'esperimento, con la stessa regola."""
+    e = check_experiment(reg, cfg, repo_root)
+    on_disk = None if e.analysis_plan is None else         ap.plan_sha256(ap.load_analysis_plan(Path(repo_root) / e.analysis_plan))
+    _same(f"{cfg.name}: plan_sha256", ap.plan_sha256(plan), e.plan_sha256, on_disk, e.analysis_plan)
     return e
 
 
-def check_stats_plan(reg: FrozenRegistry, plan) -> FrozenStatsPlan:
-    """``stats``: il piano statistico in uso ha lo hash registrato (gli ``inputs`` sono verificati da ``verify``)."""
+def check_stats_plan(reg: FrozenRegistry, plan, repo_root: Union[str, Path]) -> FrozenStatsPlan:
+    """``stats``: piano statistico in uso, voce registrata e file ricaricato da ``repo_root`` coincidono (gli
+    ``inputs`` sono verificati da ``verify``)."""
     from src.stats import plan as sp
     s = reg.stats_plan
-    got = sp.stats_plan_sha256(plan)
-    if s is None or got != s.stats_plan_sha256:
-        raise FrozenError(f"stats_plan_sha256 {got} diverso dal registrato "
-                          f"{None if s is None else s.stats_plan_sha256} (nota su D-09, C5)")
+    on_disk = None if s is None else sp.stats_plan_sha256(sp.load_stats_plan(Path(repo_root) / s.path))
+    _same("stats_plan_sha256", sp.stats_plan_sha256(plan), None if s is None else s.stats_plan_sha256, on_disk,
+          None if s is None else s.path)
     return s
 
 

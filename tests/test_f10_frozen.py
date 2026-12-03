@@ -2,15 +2,17 @@
 F10 passo 6a: registro dei file congelati (``configs/frozen/registry.yaml``, ``src/utils/frozen.py``; nota del
 2026-12-02 su D-09, C5).
 
-Repository sintetico in ``tmp_path`` con due esperimenti ``official`` / ``official_tau0`` (config generate da una
-config di tuning, solo i campi necessari cambiati), un piano di analisi e un piano statistico; nessun dato letto,
-nessun fit. Coperti: registro reale (valido, non completo), registro assente, non completo, malformato, hash diversi
+Repository sintetico in ``tmp_path`` con la propria copia di ``configs/base.yaml`` e ``configs/models``, due
+esperimenti ``official`` / ``official_tau0`` (da una config di tuning; ``training`` e i parametri di ``pca`` ereditati
+da ``base.yaml`` e da ``configs/models/pca.yaml``, così le due sorgenti entrano nello hash), un piano di analisi e un
+piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (valido, non completo), registro assente, non completo, malformato, hash diversi
 per ogni tipo di file, incoerenza tra ``inputs`` del piano statistico e registro, controlli propri degli stadi,
 nessun import di torch, registro fuori dai moduli che calcolano le identità.
 """
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,6 +44,8 @@ def _experiment(name: str, min_range: float) -> dict:
     raw = cfgmod.load_yaml_strict(SRC_EXPERIMENT)
     raw["experiment"] = {"name": name, "kind": "official", "seeds": [42, 43, 44, 45, 46]}
     raw["preprocessing"]["min_range"] = min_range
+    del raw["training"]                       # da base.yaml di repo_root
+    del raw["models"]["pca"]                  # da configs/models/pca.yaml di repo_root
     return raw
 
 
@@ -56,7 +60,7 @@ def _stats_plan(registered: dict) -> dict:
 def _hashes(root: Path) -> dict:
     out = {}
     for name, rel in EXP_CFG.items():
-        out[name] = (cfgmod.config_sha256(cfgmod.load_experiment(root / rel)),
+        out[name] = (cfgmod.config_sha256(frozen.load_experiment(root, root / rel)),
                      ap.plan_sha256(ap.load_analysis_plan(root / ANALYSIS)))
     return out
 
@@ -74,6 +78,10 @@ def _registry(root: Path, complete: bool = True) -> dict:
 def repo(tmp_path):
     """Repository sintetico con i file congelati e un registro completo e coerente."""
     root = tmp_path / "repo"
+    (root / "configs" / "models").mkdir(parents=True)
+    shutil.copyfile(ROOT / "configs" / "base.yaml", frozen.base_path(root))
+    for f in (ROOT / "configs" / "models").glob("*.yaml"):
+        shutil.copyfile(f, frozen.models_dir(root) / f.name)
     _write_yaml(root / EXP_CFG["official"], _experiment("official", 0.02))
     _write_yaml(root / EXP_CFG["official_tau0"], _experiment("official_tau0", 0.0))
     _write_yaml(root / ANALYSIS, cfgmod.load_yaml_strict(SRC_ANALYSIS))
@@ -106,10 +114,10 @@ def test_frozen_error_is_a_config_error_and_maps_to_exit_code_2():
 def test_consistent_complete_registry_is_accepted(repo):
     reg = frozen.verify(repo)
     assert [e.name for e in reg.experiments] == ["official", "official_tau0"]
-    cfg = cfgmod.load_experiment(repo / EXP_CFG["official"])
-    assert frozen.check_experiment(reg, cfg).config == EXP_CFG["official"]
-    assert frozen.check_analysis_plan(reg, cfg, ap.load_analysis_plan(repo / ANALYSIS)).name == "official"
-    assert frozen.check_stats_plan(reg, sp.load_stats_plan(repo / STATS)).path == STATS
+    cfg = frozen.load_experiment(repo, repo / EXP_CFG["official"])
+    assert frozen.check_experiment(reg, cfg, repo).config == EXP_CFG["official"]
+    assert frozen.check_analysis_plan(reg, cfg, ap.load_analysis_plan(repo / ANALYSIS), repo).name == "official"
+    assert frozen.check_stats_plan(reg, sp.load_stats_plan(repo / STATS), repo).path == STATS
 
 
 def test_missing_registry_is_refused(repo):
@@ -172,6 +180,8 @@ MALFORMED = {
     "stats_plan_bad_sha": _mut(("stats_plan", "stats_plan_sha256"), "x"),
     "same_file_two_roles": _mut(("stats_plan", "path"), ANALYSIS),
     "config_as_analysis_plan": _mut(("experiments", 1, "analysis_plan"), EXP_CFG["official"]),
+    "complete_with_null_plan": lambda d: d["experiments"][1].update(analysis_plan=None, plan_sha256=None),
+    "complete_without_experiments": _mut(("experiments",), []),
 }
 
 
@@ -276,24 +286,24 @@ def test_stats_plan_inputs_must_equal_registered_experiments(repo, case):
 # ---------------------------------------------------------------- controlli propri degli stadi
 def test_stage_checks_refuse_unregistered_or_different_files(repo):
     reg = frozen.verify(repo)
-    cfg = cfgmod.load_experiment(repo / EXP_CFG["official"])
+    cfg = frozen.load_experiment(repo, repo / EXP_CFG["official"])
     other = copy.deepcopy(cfgmod.load_yaml_strict(repo / EXP_CFG["official"]))
     other["experiment"]["seeds"] = [42]
     _write_yaml(repo / "other.yaml", other)
     with pytest.raises(frozen.FrozenError, match="config_sha256"):
-        frozen.check_experiment(reg, cfgmod.load_experiment(repo / "other.yaml"))
+        frozen.check_experiment(reg, frozen.load_experiment(repo, repo / "other.yaml"), repo)
     renamed = copy.deepcopy(other)
     renamed["experiment"]["name"] = "non_registrato"
     _write_yaml(repo / "renamed.yaml", renamed)
     with pytest.raises(frozen.FrozenError, match="non registrato"):
-        frozen.check_experiment(reg, cfgmod.load_experiment(repo / "renamed.yaml"))
+        frozen.check_experiment(reg, frozen.load_experiment(repo, repo / "renamed.yaml"), repo)
     plan = ap.validate_plan(dict(cfgmod.load_yaml_strict(repo / ANALYSIS), ts_aggs=["mean"]))
     with pytest.raises(frozen.FrozenError, match="plan_sha256"):
-        frozen.check_analysis_plan(reg, cfg, plan)
+        frozen.check_analysis_plan(reg, cfg, plan, repo)
     raw = cfgmod.load_yaml_strict(repo / STATS)
     raw["rq2"]["delta"] = 0.04
     with pytest.raises(frozen.FrozenError, match="stats_plan_sha256"):
-        frozen.check_stats_plan(reg, sp.validate_stats_plan(raw))
+        frozen.check_stats_plan(reg, sp.validate_stats_plan(raw), repo)
 
 
 # ---------------------------------------------------------------- isolamento
@@ -313,3 +323,45 @@ def test_registry_stays_outside_the_modules_that_compute_identities(rel):
     calcolano in moduli che non conoscono il registro."""
     text = (ROOT / rel).read_text(encoding="utf-8")
     assert "utils.frozen" not in text and "import frozen" not in text and "registry.yaml" not in text
+
+
+# ---------------------------------------------------------------- una sola radice (6a-bis)
+LAYERS = {
+    "base": (lambda root: frozen.base_path(root), lambda d: d["training"].__setitem__("patience", 11)),
+    "models": (lambda root: frozen.models_dir(root) / "pca.yaml",
+               lambda d: d["models"]["pca"].__setitem__("n_components", 0.95)),
+}
+
+
+@pytest.mark.parametrize("layer", sorted(LAYERS))
+def test_inherited_layer_changed_after_freezing_is_refused(repo, layer):
+    """``base.yaml`` o un file di ``configs/models`` di ``repo_root`` modificato senza aggiornare il registro:
+    rifiuto in ``verify`` e nel controllo dello stadio, anche con la config caricata prima della modifica (nei run
+    reali la modifica è anche committata; l'albero pulito si controlla in ``begin_run``, passo 6b)."""
+    reg = frozen.verify(repo)
+    cfg = frozen.load_experiment(repo, repo / EXP_CFG["official"])
+    path, edit = LAYERS[layer]
+    _edit_yaml(path(repo), edit)
+    with pytest.raises(frozen.FrozenError, match="incoerente"):
+        frozen.verify(repo)
+    with pytest.raises(frozen.FrozenError, match="ricaricato da repo_root"):
+        frozen.check_experiment(reg, cfg, repo)
+    changed = frozen.load_experiment(repo, repo / EXP_CFG["official"])
+    assert cfgmod.config_sha256(changed) != cfgmod.config_sha256(cfg)
+    with pytest.raises(frozen.FrozenError, match="ricaricato da repo_root"):
+        frozen.check_experiment(reg, changed, repo)
+
+
+def test_layers_are_resolved_from_repo_root_not_from_the_code_root(repo):
+    """Con ``base.yaml`` di ``repo_root`` diverso da quello del codice, la config caricata con i default del codice
+    non passa il controllo dello stadio; quella caricata da ``repo_root`` sì."""
+    _edit_yaml(frozen.base_path(repo), lambda d: d["training"].__setitem__("patience", 12))
+    _write_yaml(repo / STATS, _stats_plan(_hashes(repo)))          # ricongelamento coerente con la nuova base
+    _set_registry(repo, _registry(repo))
+    reg = frozen.verify(repo)
+    from_repo = frozen.load_experiment(repo, repo / EXP_CFG["official"])
+    from_code = cfgmod.load_experiment(repo / EXP_CFG["official"])          # base.yaml del codice
+    assert from_repo.training.patience == 12 and from_code.training.patience == 10
+    frozen.check_experiment(reg, from_repo, repo)
+    with pytest.raises(frozen.FrozenError, match="config_sha256"):
+        frozen.check_experiment(reg, from_code, repo)
