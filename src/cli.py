@@ -10,14 +10,16 @@ Codici di uscita:
   1 = almeno un fit failed (fit; analyze: analisi pubblicata con fit failed solo in ``fits``) o un errore di
       integrità (status --verify);
   2 = config, piano o dati non validi (validazione, controlli preliminari compresi C15 e fit mancanti, label cambiate
-      durante l'esecuzione, analisi già presente, ``kind: official`` prima di F10; fit e analyze: macchine di
-      valutazione in un esperimento esplorativo senza ``--allow-eval-machines``, nota su D-08);
+      durante l'esecuzione, analisi già presente; fit e analyze: macchine di valutazione in un esperimento
+      esplorativo senza ``--allow-eval-machines``, nota su D-08; ``kind: official`` (F10 passo 6b): registro dei file
+      congelati assente, non completo o con hash diversi, protezioni violate (flag, percorsi, cartella corrente,
+      appaiamento, macchine non eval), albero git modificato, fit riusato prodotto con un ambiente diverso);
   3 = store occupato (lock attivo, rimasto senza ``--break-stale-lock``, di un altro host, illeggibile);
   4 = analyze e stats: pubblicazione non riuscita, nessun risultato (rinomina fallita dopo tutti i tentativi, B11);
   130 = interruzione (KeyboardInterrupt; registro ``interrupted``).
 ``stats`` (F7): 0 = statistiche pubblicate, anche con RQ «non calcolabili» (un messaggio per ciascuna, con il motivo);
-2 = piano, ingressi o dati non validi per il piano (``STATS_INVALID``), statistiche già presenti, ``kind: official``
-prima di F10; 3, 4 e 130 come sopra; 1 non si usa.
+2 = piano, ingressi o dati non validi per il piano (``STATS_INVALID``), statistiche già presenti, rifiuti di
+``kind: official`` (come sopra); 3, 4 e 130 come sopra; 1 non si usa.
 
 ``status`` è in sola lettura: non crea cartelle né file, nemmeno lo store se manca. ``--verify`` legge i residui con
 ``residual_cache.get_residuals`` senza lock (verifica di ``npz_sha256`` e degli sha256 contro ``meta.json``; senza
@@ -43,8 +45,8 @@ from src.pipeline import analyze as anmod
 from src.pipeline import fit as fitmod
 from src.pipeline import residual_cache as rc
 from src.pipeline.store import (ANALYSES_DIR, ANALYSIS_JSON, RUN_INFO_JSON, STATS_DIR, STATS_JSON, AnalysisExists,
-                                AnalysisPublishError, StatsExists, StatsPublishError, Store, StoreLocked, is_stale,
-                                new_run_id, StatsPathTooLong)
+                                AnalysisPublishError, EnvironmentMismatch, OfficialRunRefused, StatsExists,
+                                StatsPublishError, Store, StoreLocked, is_stale, new_run_id, StatsPathTooLong)
 from src.stats import aggregate as _agg, bootstrap as _bs, decisions as _dc, descriptors as _ds
 from src.stats import filters as _flt, inputs as _si, ranking as _rk, rq1 as _rq1, variance as _vr
 from src.stats import run as runmod
@@ -55,11 +57,14 @@ EXIT_OK, EXIT_FAILED, EXIT_INVALID, EXIT_LOCKED, EXIT_INTERRUPTED = 0, 1, 2, 3, 
 EXIT_PUBLISH = 4                                   # analyze: pubblicazione non riuscita (D-72 B11)
 REPO_ROOT = cfgmod._ROOT
 DEFAULT_DATASETS_DIR = REPO_ROOT / "configs" / "datasets"
-INVALID_ERRORS = (ConfigError, ManifestError, fitmod.PreflightError, fitmod.FitRefused, yaml.YAMLError)
+# OfficialRunRefused (albero git) ed EnvironmentMismatch (fit riusato con un altro ambiente): raggiungibili solo con
+# kind: official, ammesso dal passo 6b di F10
+INVALID_ERRORS = (ConfigError, ManifestError, fitmod.PreflightError, fitmod.FitRefused, yaml.YAMLError,
+                  OfficialRunRefused, EnvironmentMismatch)
 ANALYZE_INVALID = INVALID_ERRORS + (anmod.AnalysisRefused, anmod.AnalysisPreflightError, AnalysisExists)
 STATS_INVALID = (ConfigError, yaml.YAMLError, runmod.StatsRefused, StatsExists, StatsPathTooLong, _si.StatsInputError, _flt.FilterError,
                  _agg.AggregateError, _bs.BootstrapError, _dc.DecisionError, _vr.VarianceError, _rk.RankingError,
-                 _rq1.Rq1Error, _ds.DescriptorError)
+                 _rq1.Rq1Error, _ds.DescriptorError, OfficialRunRefused)
 BREAK_NOTE = "break-stale-lock: "
 CLEAN_SUMMARY = "clean_summary.csv"
 CLEAN_SUMMARY_COLUMNS = ("kind", "path", "fit_key", "status", "detail")   # path relativo allo store

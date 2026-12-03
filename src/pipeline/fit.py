@@ -130,6 +130,7 @@ from src.data.manifest import ManifestError, build_manifest, load_dataset_spec, 
 from src.models.base import CHECKPOINT_JSON, FitInfo, checkpoint_hashable_meta  # noqa: E402
 from src.pipeline.store import Store, new_run_id  # noqa: E402
 from src.utils import config as cfgmod  # noqa: E402
+from src.utils import frozen  # noqa: E402
 from src.utils import provenance  # noqa: E402
 from src.utils.log import close_run_logging, get_logger, setup_run_logging  # noqa: E402
 from src.utils.schema import ExperimentConfig, model_kwargs, validate_experiment  # noqa: E402
@@ -237,11 +238,14 @@ def _scaler_arrays(scaler: SMDScaler) -> Dict[str, np.ndarray]:
     return {k: np.asarray(v) for k, v in vars(scaler).items() if k.endswith("_") and isinstance(v, np.ndarray)}
 
 
-def _preflight(cfg: ExperimentConfig, datasets_dir: Union[str, Path], allow_eval_machines: bool = False):
-    """Controlli bloccanti prima di qualunque scrittura: manifest, macchine di valutazione (D-08), hash e contenuto,
-    segmenti (nota su D-58). Restituisce il manifest e le macchine eval selezionate."""
-    if cfg.kind == "official":
-        raise FitRefused("kind: official non disponibile prima di F10 (D-70)")
+def _preflight(cfg: ExperimentConfig, datasets_dir: Union[str, Path], allow_eval_machines: bool = False,
+               repo_root: Union[str, Path, None] = None):
+    """Controlli bloccanti prima di qualunque scrittura: con ``kind: official`` flag, config, registro dei file
+    congelati (``frozen.check_official_start``) e solo macchine eval; poi manifest, macchine di valutazione negli
+    esplorativi (D-08), hash e contenuto, segmenti (nota su D-58). Restituisce il manifest e le macchine eval."""
+    official = cfg.kind == "official"
+    if official:
+        frozen.check_official_start(cfg, repo_root, allow_eval_machines, "fit")
     try:
         manifest = build_manifest(load_dataset_spec(spec_path_for(cfg.data.dataset, datasets_dir)), cfg.data.data_dir)
     except ManifestError as exc:
@@ -253,6 +257,10 @@ def _preflight(cfg: ExperimentConfig, datasets_dir: Union[str, Path], allow_eval
     except Exception as exc:          # macchine sconosciute o ruoli mancanti
         failures.append(f"data.machines: {exc}")
     eval_machines = manifest.eval_among(machines)
+    if official:                       # prima di leggere i dati
+        refusal = frozen.non_eval_refusal("fit", machines, manifest.role_of)
+        if refusal:
+            raise frozen.OfficialRefused(refusal)
     refusal = eval_refusal("fit", cfg.kind, eval_machines, allow_eval_machines)
     if refusal:                        # prima di leggere i dati
         raise FitRefused(refusal)
@@ -386,13 +394,13 @@ def run_fit(spec: Union[Mapping[str, Any], str, Path], datasets_dir: Union[str, 
     ``allow_eval_machines`` (flag di CLI ``--allow-eval-machines``, nota su D-08): ammette le macchine di valutazione in
     un esperimento esplorativo; se attivo si registra nella nota del registro e nel ``created_by`` dei fit creati
     (fuori da ogni hash), altrimenti nessuna chiave in più."""
-    return _run_fit(validated_config(spec), datasets_dir, repo_root, score_batch, allow_eval_machines)
+    return _run_fit(frozen.stage_config(spec, repo_root), datasets_dir, repo_root, score_batch, allow_eval_machines)
 
 
 def _run_fit(cfg: ExperimentConfig, datasets_dir: Union[str, Path], repo_root: Union[str, Path],
              score_batch: Optional[int], allow_eval_machines: bool = False) -> FitReport:
     """Corpo di ``run_fit`` su una config già validata da ``validated_config``. Privata: i test non la usano."""
-    manifest, eval_machines = _preflight(cfg, datasets_dir, allow_eval_machines)
+    manifest, eval_machines = _preflight(cfg, datasets_dir, allow_eval_machines, repo_root)
     tasks = plan_fits(cfg, manifest)
     store = Store(cfg.store_root)
     run_id = new_run_id()

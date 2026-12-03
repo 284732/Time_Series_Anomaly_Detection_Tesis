@@ -23,6 +23,7 @@ from src.pipeline import residual_cache as rc
 from src.pipeline import store as storemod
 from src.pipeline.store import AnalysisExists, AnalysisPublishError, Store
 from src.utils import analysis_plan as ap
+from src.utils import frozen
 from tests.fixtures.datasets import write_synth_dataset
 from tests.fixtures.f5 import synth_spec
 from tests.fixtures.git_repo import make_repo
@@ -241,7 +242,7 @@ def test_refusals_happen_before_any_write(env, tmp_path):
     missing = copy.deepcopy(env["spec"])
     missing["models"]["pca"]["random_state"] = 7                  # fit_key mai addestrato
     cases = [
-        (official, legacy_plan("last"), an.AnalysisRefused, "official"),
+        (official, legacy_plan("last"), frozen.OfficialRefused, "file YAML"),   # F10 passo 6b
         (split3, legacy_plan("last"), ap.ConfigError, "legacy_export"),
         (missing, legacy_plan("last"), an.AnalysisPreflightError, "fit mancante"),
     ]

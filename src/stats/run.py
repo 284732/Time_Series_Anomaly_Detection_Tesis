@@ -2,7 +2,8 @@
 Stadio di statistica completo (F7 passo 10; D-73 P6, P8, P13, P14; D-72 B11). Non importa torch.
 
 Flusso di ``run_stats``:
-  validazione del piano → rifiuto di ``kind: official`` fino a F10 → ``load_inputs`` → ``stats_id`` provvisorio e
+  validazione del piano → con ``kind: official`` registro dei file congelati, config degli ingressi da file
+  ricaricate da ``repo_root`` e protezioni (F10 passo 6b, ``src/utils/frozen.py``) → ``load_inputs`` → ``stats_id`` provvisorio e
   rifiuto se già pubblicato → lock e ``begin_run`` (stage ``stats``, ``config_sha256`` vuoto: gli hash delle config
   sono in ``stats.json``) → ingressi riletti e ``stats_id`` definitivo sotto lock → cartella temporanea → filtri →
   tabella per macchina → descrittive, RQ2, RQ1a, RQ1b, RQ3, RQ4 secondo il piano (``null`` = saltata) → variante di
@@ -51,7 +52,7 @@ __all__ = ["run_stats", "compute_outputs", "StatsRefused", "StatsExists", "Stats
 
 
 class StatsRefused(RuntimeError):
-    """Statistica rifiutata prima di iniziare (``kind: official`` prima di F10)."""
+    """Statistica rifiutata prima di iniziare."""
 
 
 @dataclass
@@ -250,13 +251,30 @@ def _plan(plan: Union[sp.StatsPlan, Mapping[str, Any], str, Path]) -> sp.StatsPl
     return sp.validate_stats_plan(plan)
 
 
+def _official_preflight(plan: sp.StatsPlan, inputs: Sequence[Tuple[Any, str]], repo_root):
+    """``stats`` official (F10 passo 6b, nota su D-09): albero git pulito (in anticipo; ``begin_run`` lo ricontrolla),
+    registro verificato e piano statistico registrato; ogni config
+    d'ingresso è un file, ricaricata da ``repo_root``, registrata e conforme alle protezioni di
+    ``frozen.check_official_config``. Restituisce il caricatore delle config per ``load_inputs`` (stessa radice)."""
+    from src.utils import frozen
+    frozen.check_clean_tree(repo_root)
+    reg = frozen.verify(repo_root)
+    frozen.check_stats_plan(reg, plan, repo_root)
+    for spec, _ in inputs:
+        cfg = frozen.stage_config(spec, repo_root)
+        frozen.check_official_config(cfg, repo_root)
+        frozen.check_experiment(reg, cfg, repo_root)
+    return lambda spec: frozen.stage_config(spec, repo_root)
+
+
 def run_stats(plan, inputs: Sequence[Tuple[Any, str]], *, datasets_dir: Union[str, Path],
               repo_root: Union[str, Path]) -> StatsReport:
     """Statistica completa e pubblicazione (vedi il docstring del modulo)."""
     plan = _plan(plan)
+    loader = None
     if plan.kind == sp.OFFICIAL:
-        raise StatsRefused("kind: official non disponibile prima di F10 (D-73 P13), come fit e analyze")
-    loaded = si.load_inputs(plan, inputs, datasets_dir)
+        loader = _official_preflight(plan, inputs, repo_root)
+    loaded = si.load_inputs(plan, inputs, datasets_dir, loader=loader)
     store = Store(next(iter(loaded.inputs.values())).store_root)
     env = si.stats_environment()
     sid = si.stats_id(si.stats_id_components(plan, loaded, env))
@@ -264,7 +282,7 @@ def run_stats(plan, inputs: Sequence[Tuple[Any, str]], *, datasets_dir: Union[st
         raise StatsExists(f"statistiche {sid} già presenti in {store.stats_dir(sid)}: stessi ingressi, piano e codice")
     run_id = new_run_id()
     with store.lock(run_id) as lock:
-        loaded = si.load_inputs(plan, inputs, datasets_dir)                  # sotto lock: id definitivo
+        loaded = si.load_inputs(plan, inputs, datasets_dir, loader=loader)   # sotto lock: id definitivo
         comps = si.stats_id_components(plan, loaded, env)
         sid = si.stats_id(comps)
         if store.stats_complete(sid):

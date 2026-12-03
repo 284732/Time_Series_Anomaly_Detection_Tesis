@@ -631,8 +631,11 @@ def _check_models(plan: sp.StatsPlan, inputs: Mapping[str, StatsInput], failures
 
 # ---------------------------------------------------------------- ingresso pubblico
 def load_inputs(plan: sp.StatsPlan, inputs: Sequence[Tuple[Spec, str]],
-                datasets_dir: Union[str, Path]) -> StatsInputs:
-    """Ingressi verificati (vedi docstring del modulo); ``StatsInputError`` con tutti i problemi."""
+                datasets_dir: Union[str, Path], loader=None) -> StatsInputs:
+    """Ingressi verificati (vedi docstring del modulo); ``StatsInputError`` con tutti i problemi. ``loader``: funzione
+    specifica → config; None = ``fit_plan.validated_config`` (lo stadio official passa il caricatore da ``repo_root``,
+    F10 passo 6b)."""
+    loader = fitmod.validated_config if loader is None else loader
     failures: List[str] = []
     warnings: List[str] = []
     declared = {e["experiment"]: e for e in plan.to_dict()["inputs"]}
@@ -640,7 +643,7 @@ def load_inputs(plan: sp.StatsPlan, inputs: Sequence[Tuple[Spec, str]],
     given: List[str] = []
     for spec, aid in inputs:
         try:
-            cfg = fitmod.validated_config(spec)
+            cfg = loader(spec)
         except (ConfigError, OSError, ValueError, TypeError) as exc:
             failures.append(f"config dell'ingresso {aid} non valida: {exc}")
             continue

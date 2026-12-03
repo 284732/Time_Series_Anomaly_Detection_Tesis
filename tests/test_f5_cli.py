@@ -140,7 +140,10 @@ def test_exit_2_for_invalid_config_or_data(env, tmp_path, capsys, case):
         path, store = tmp_path / "non_esiste.yaml", Store(tmp_path / "store_none")
     assert _main(env, "fit", path, datasets_dir=ds) == 2
     assert not store.root.exists()
-    assert capsys.readouterr().err.strip()
+    err = capsys.readouterr().err
+    assert err.strip()
+    if case == "official":            # F10 passo 6b: percorsi assoluti dell'ambiente di test (P-a), poi il registro
+        assert "kind: official" in err
 
 
 def test_exit_3_when_store_locked_without_writing(env, tmp_path, capsys):

@@ -191,13 +191,35 @@ def test_stats_id_is_recomputed_under_the_lock(env, work, monkeypatch):
 
 
 # ---------------------------------------------------------------- rifiuti ed errori
-def test_official_is_refused_before_f10(env, work):
+def test_official_without_frozen_registry_is_refused(env, work):
+    """F10 passo 6b (sostituisce il rifiuto «prima di F10»): ``stats`` official senza registro dei file congelati in
+    ``repo_root`` → rifiuto prima di leggere gli ingressi e di ogni scrittura."""
+    from src.utils import frozen
     raw = raw_plan(env)
     raw["stats"]["kind"] = "official"
     raw["rq2"]["ci"]["n_boot"] = 10_000
-    with pytest.raises(rn.StatsRefused, match="F10"):
+    reg_before = Store(work / STORE).read_registry() if (work / STORE).exists() else None
+    with pytest.raises(frozen.FrozenError, match="assente"):
         run(env, work, raw=raw)
     assert not (work / STORE / "stats").exists()
+    assert (Store(work / STORE).read_registry() if (work / STORE).exists() else None) == reg_before
+
+
+def test_exploratory_stats_never_reads_the_frozen_registry(env, work, monkeypatch):
+    """F10 passo 6b, test 10: registro malformato in ``repo_root`` e funzioni del registro che falliscono se chiamate:
+    ``stats`` esplorativo pubblica come prima (fit e analyze: ``tests/test_f10_official.py``)."""
+    from src.utils import frozen
+    reg = frozen.registry_path(work / "repo")
+    reg.parent.mkdir(parents=True, exist_ok=True)
+    reg.write_text("non: [valido\n", encoding="utf-8")
+
+    def boom(*a, **k):
+        raise AssertionError("registro letto da un run esplorativo")
+    for name in ("load_registry", "verify", "verify_files", "check_stats_plan", "check_experiment",
+                 "check_official_config", "check_clean_tree", "stage_config", "load_experiment"):
+        monkeypatch.setattr(frozen, name, boom)
+    rep = run(env, work)
+    assert (rep.stats_dir / STATS_JSON).is_file()
 
 
 def test_error_in_an_rq_publishes_nothing_and_marks_the_run_failed(env, work, monkeypatch):

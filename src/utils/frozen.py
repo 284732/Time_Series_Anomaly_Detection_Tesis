@@ -32,6 +32,7 @@ Il registro non entra in nessun hash (``fit_key``, ``config_sha256``, ``plan_sha
 statistica lo importa). Gli errori sono ``FrozenError`` (sottoclasse di ``ConfigError``: codice di uscita 2).
 """
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -52,6 +53,11 @@ _SHA_RE = re.compile(r"[0-9a-f]{64}")
 
 class FrozenError(ConfigError):
     """Registro dei file congelati assente, non valido, non completo o con hash diversi (codice 2)."""
+
+
+class OfficialRefused(ConfigError):
+    """Protezione di un run ``kind: official`` violata (passo 6b): flag, percorsi, cartella corrente, appaiamento,
+    ruolo delle macchine, config passata come mappa (codice 2)."""
 
 
 @dataclass(frozen=True)
@@ -308,3 +314,93 @@ def as_dict(reg: FrozenRegistry) -> Dict[str, Any]:
                             for e in reg.experiments],
             "stats_plan": None if reg.stats_plan is None else
             {"path": reg.stats_plan.path, "stats_plan_sha256": reg.stats_plan.stats_plan_sha256}}
+
+
+# ---------------------------------------------------------------- protezioni dei run official (passo 6b)
+ALLOW_EVAL_FLAG = "--allow-eval-machines"
+
+
+def stage_config(spec, repo_root: Union[str, Path]):
+    """Config di uno stadio: con ``kind`` diverso da ``official`` quella di ``fit_plan.validated_config`` (invariato);
+    con ``official`` la config si ricarica con ``load_experiment(repo_root, path)`` (una sola radice con il registro)
+    e deve essere un file: una mappa non ha un file da confrontare con il registro."""
+    from src.pipeline.fit_plan import validated_config
+    cfg = validated_config(spec)
+    if cfg.kind != OFFICIAL:
+        return cfg
+    if not isinstance(spec, (str, Path)):
+        raise OfficialRefused("kind: official: la config si passa come file YAML (percorso), non come mappa: si "
+                              "ricarica da repo_root e si confronta con il registro dei file congelati (nota su D-09)")
+    return load_experiment(repo_root, spec)
+
+
+def _outside_repo(v: str) -> bool:
+    """Percorso assoluto, con radice o lettera di unità (anche ``C:x``), oppure con ``..`` (P-a)."""
+    pp, pw = PurePosixPath(v), PureWindowsPath(v)
+    return pp.is_absolute() or pw.is_absolute() or bool(pw.anchor) or ".." in pw.parts
+
+
+def check_official_config(cfg, repo_root: Union[str, Path]) -> None:
+    """Controlli puri della config di un run official (nessun dato, nessun registro):
+      * ``paths.store_root`` e ``data.data_dir`` relativi, senza ``..`` (D-73, nota del passo 11; P-a);
+      * cartella corrente = ``repo_root``: i percorsi relativi si risolvono contro la cartella corrente (P-b);
+      * ogni AE addestrato insieme al suo ``*_untrained`` in ``run_models``, e viceversa (D-69, nota del 2026-11-20).
+    Tutti i problemi in un solo ``OfficialRefused``."""
+    from src.utils.schema import MODEL_SCHEMAS
+    failures = []
+    for field, value in (("paths.store_root", cfg.store_root), ("data.data_dir", cfg.data.data_dir)):
+        if _outside_repo(value):
+            failures.append(f"{field} = {value!r}: con kind: official è ammesso solo un percorso relativo senza '..' "
+                            "(P-a)")
+    cwd, root = Path.cwd().resolve(), Path(repo_root).resolve()
+    if os.path.normcase(str(cwd)) != os.path.normcase(str(root)):
+        failures.append(f"cartella corrente {cwd} diversa da repo_root {root}: i percorsi relativi della config "
+                        "risolverebbero fuori dal repository (P-b)")
+    run_models = set(cfg.run_models)
+    for name, schema in sorted(MODEL_SCHEMAS.items()):
+        trained = schema.untrained_of
+        if trained is not None and (trained in run_models) != (name in run_models):
+            present, missing = (trained, name) if trained in run_models else (name, trained)
+            failures.append(f"run_models: {present} senza {missing}: con kind: official ogni AE compare insieme al suo "
+                            "AE non addestrato (D-69)")
+    if failures:
+        raise OfficialRefused(f"{cfg.name}: protezioni di kind: official violate:\n  " + "\n  ".join(failures))
+
+
+def check_clean_tree(repo_root: Union[str, Path]) -> None:
+    """Albero git pulito e verificabile, controllato in anticipo (prima di leggere i dati e di creare lo store con il
+    lock). ``Store.begin_run`` lo ricontrolla sotto il lock: questo non lo sostituisce."""
+    from src.utils.provenance import git_state
+    git = git_state(repo_root)
+    if not git["ok"]:
+        raise OfficialRefused(f"run ufficiale rifiutato: stato git non verificabile ({git['error']})")
+    if git["dirty"]:
+        raise OfficialRefused("run ufficiale rifiutato: albero git modificato:\n  " + "\n  ".join(git["changed_files"]))
+
+
+def check_official_start(cfg, repo_root: Union[str, Path], allow_eval_machines: bool, stage: str) -> FrozenRegistry:
+    """Avvio di ``fit`` e ``analyze`` official, prima di ogni lettura di dati e di ogni scrittura: flag (nota su D-08),
+    controlli puri della config, albero git, registro (``verify``) e voce della config. Restituisce il registro."""
+    if allow_eval_machines:
+        raise OfficialRefused(f"{stage}: {ALLOW_EVAL_FLAG} non è ammesso con kind: official (nota su D-08)")
+    check_official_config(cfg, repo_root)
+    check_clean_tree(repo_root)
+    reg = verify(repo_root)
+    check_experiment(reg, cfg, repo_root)
+    return reg
+
+
+def non_eval_refusal(stage: str, machines, role_of) -> Optional[str]:
+    """Messaggio di rifiuto, oppure None: con ``kind: official`` ogni macchina ha ruolo ``eval`` (D-08). Ruolo nullo =
+    dataset senza ``split_file``: nessuna prova che la macchina sia di valutazione (P-c)."""
+    roles = {m: role_of(m) for m in machines}
+    dev = sorted(m for m, r in roles.items() if r == "dev")
+    unknown = sorted(m for m, r in roles.items() if r not in ("dev", "eval"))
+    if not dev and not unknown:
+        return None
+    parts = []
+    if dev:
+        parts.append(f"macchine di sviluppo {dev}")
+    if unknown:
+        parts.append(f"macchine senza ruolo {unknown} (dataset senza split_file, P-c)")
+    return f"{stage}: {' e '.join(parts)} in un esperimento kind: official: ammesse solo macchine eval (D-08)"

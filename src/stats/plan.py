@@ -31,7 +31,7 @@ Regole principali: il random non è mai un livello del fattore modello (P7); ``r
 entro gruppo (``statistic: within_group``) con IC di Fisher z e errore standard di Bonett–Wright
 (``ci: {method: fisher_bonett_wright}``, nessun bootstrap: ``n_boot`` e ``seed`` rifiutate; D-73 nota del passo 9);
 ``rq4.offset_indicator`` richiede ``fpr`` tra le metriche di rq4; con ``kind: official`` ``rq2.metric`` = ``ap_norm``
-(D-07) e ``n_boot`` ≥ 10.000 (D-36); ``detection_delay`` non
+(D-07), ``n_boot`` ≥ 10.000 (D-36) e ``machine_role`` = ``eval`` (D-08, F10 passo 6b); ``detection_delay`` non
 è mai una risposta decomposta (C4) e compare solo in forma descrittiva insieme a ``event_recall``; i modelli
 ``native`` (attributo di classe ``native_only``) hanno lo scoring none/native/none e in RQ1b stanno in blocchi senza
 fattore ``scoring`` (D-25).
@@ -731,6 +731,9 @@ def validate_stats_plan(raw: Any) -> StatsPlan:
     kind = stats["kind"]
     if all(d[k] is None for k in RQ_KEYS):
         raise ConfigError(f"piano statistico: nessuna RQ richiesta (tutte null tra {list(RQ_KEYS)})")
+    if kind == OFFICIAL and stats["machine_role"] != "eval":
+        raise ConfigError(f"stats.machine_role: con kind official è obbligatorio 'eval' (D-08: run ufficiali sulle "
+                          f"macchine di valutazione; F10 passo 6b), trovato {stats['machine_role']!r}")
     if stats["machine_role"] == "dev" and (d["rq2"] is not None or d["rq3"] is not None):
         raise ConfigError("machine_role 'dev': rq2 e rq3 devono essere null. Le macchine di sviluppo hanno 2 macchine "
                           "per gruppo (D-51): nessuna inferenza è possibile; valgono le descrittive (D-76)")

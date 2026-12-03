@@ -139,6 +139,8 @@ def test_exit_2_for_invalid_inputs(env, tmp_path, fitted, capsys, case):
         assert str(_analyses(store)[0].parent) in err
     if case == "c15":
         assert "C15" in err
+    if case == "official":            # F10 passo 6b: protezioni di kind: official (percorsi assoluti, registro)
+        assert "kind: official" in err
 
 
 def test_exit_2_when_labels_change_during_the_run(env, tmp_path, monkeypatch, capsys):

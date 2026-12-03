@@ -3,7 +3,9 @@ Stadio di analisi (F6, D-72): tabelle ``free`` / ``thr`` / ``fits`` (6b, funzion
 esportazione legacy facoltativa (6a) dai residui dello store, identità e pubblicazione dell'analisi.
 
 ``run_analysis``:
-  1. validazione dell'esperimento (come ``fit``) e del piano; ``kind: official`` rifiutato fino a F10;
+  1. validazione dell'esperimento (come ``fit``) e del piano; con ``kind: official`` (F10 passo 6b) config ricaricata
+     da ``repo_root``, flag, percorsi, cartella corrente, appaiamento, registro dei file congelati (config e piano)
+     e solo macchine eval (``src/utils/frozen.py``);
   2. controlli preliminari bloccanti, senza lock e senza scritture: coerenza piano–esperimento (D-24, D-60), divisione
      dev/eval del dataset (C11), macchine di valutazione rifiutate negli esperimenti esplorativi salvo
      ``allow_eval_machines`` (F9 passo 1, nota su D-08), manifest, hash e contenuto di ogni macchina (le label lette
@@ -56,6 +58,7 @@ from src.pipeline import residual_cache as rc
 from src.pipeline.store import ANALYSIS_JSON, AnalysisExists, Store, new_run_id
 from src.utils import analysis_plan as ap
 from src.utils import config as cfgmod
+from src.utils import frozen
 from src.utils import provenance
 from src.utils.log import close_run_logging, get_logger, setup_run_logging
 from src.utils.schema import MODEL_SCHEMAS, ConfigError
@@ -155,9 +158,11 @@ def check_models_for_plan(plan: ap.AnalysisPlan, cfg) -> None:
                                   f"{list(cls.allowed_ts_aggs or plan.ts_aggs)}): il modello non avrebbe righe (D-74)")
 
 
-def _preflight(cfg, plan: ap.AnalysisPlan, datasets_dir, allow_eval_machines: bool = False):
-    if cfg.kind == "official":
-        raise AnalysisRefused("kind: official non disponibile prima di F10 (D-72)")
+def _preflight(cfg, plan: ap.AnalysisPlan, datasets_dir, allow_eval_machines: bool = False, repo_root=None):
+    official = cfg.kind == "official"
+    if official:                      # flag, config, registro, voce di config e piano (passo 6b, nota su D-09)
+        reg = frozen.check_official_start(cfg, repo_root, allow_eval_machines, "analyze")
+        frozen.check_analysis_plan(reg, cfg, plan, repo_root)
     ap.check_plan_for_experiment(plan, cfg)
     check_models_for_plan(plan, cfg)
     spec = load_dataset_spec(spec_path_for(cfg.data.dataset, datasets_dir))
@@ -173,6 +178,10 @@ def _preflight(cfg, plan: ap.AnalysisPlan, datasets_dir, allow_eval_machines: bo
         machines = manifest.resolve(cfg.data.machines)
     except Exception as exc:
         raise AnalysisPreflightError([f"data.machines: {exc}"]) from None
+    if official:                      # prima di leggere dati e store
+        refusal = frozen.non_eval_refusal("analyze", machines, manifest.role_of)
+        if refusal:
+            raise frozen.OfficialRefused(refusal)
     refusal = fitmod.eval_refusal("analyze", cfg.kind, manifest.eval_among(machines), allow_eval_machines)
     if refusal:                       # D-08: prima di leggere dati e store (il fit_key non contiene il kind)
         raise AnalysisRefused(refusal)
@@ -417,12 +426,12 @@ def run_analysis(spec: Union[Mapping[str, Any], str, Path], plan: Union[Mapping[
     ``allow_eval_machines`` (flag di CLI ``--allow-eval-machines``, nota su D-08): ammette le macchine di valutazione
     in un esperimento esplorativo; se attivo si registra in ``run.json`` e nella nota del registro, mai in
     ``analysis.json`` (uscita dell'analisi; le righe hanno già ``machine_role``)."""
-    cfg = fitmod.validated_config(spec)
+    cfg = frozen.stage_config(spec, repo_root)
     return _run(cfg, _plan(plan), datasets_dir, repo_root, allow_eval_machines)
 
 
 def _run(cfg, plan: ap.AnalysisPlan, datasets_dir, repo_root, allow_eval_machines: bool = False) -> AnalysisReport:
-    manifest, machines, segs, tasks = _preflight(cfg, plan, datasets_dir, allow_eval_machines)
+    manifest, machines, segs, tasks = _preflight(cfg, plan, datasets_dir, allow_eval_machines, repo_root)
     eval_info = None
     if allow_eval_machines:
         eval_info = {fitmod.ALLOW_EVAL_KEY: True, "eval_machines": list(manifest.eval_among(machines))}

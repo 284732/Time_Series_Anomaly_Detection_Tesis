@@ -400,10 +400,14 @@ def test_effective_device_of_models(env, run_a):
 
 
 # ------------------------------------------------------------------ varie
-def test_official_kind_refused(env):
+def test_official_kind_with_a_mapping_is_refused(env):
+    """F10 passo 6b (sostituisce il rifiuto «prima di F10»): con kind official la config è un file, ricaricato da
+    repo_root e confrontato con il registro; una mappa è rifiutata prima di ogni scrittura. Le altre protezioni sono in
+    ``tests/test_f10_official.py``."""
+    from src.utils import frozen
     spec = _spec(env, "store_off", run_models=("pca",), seeds=(42,))
     spec["experiment"]["kind"] = "official"
-    with pytest.raises(fitmod.FitRefused, match="F10"):
+    with pytest.raises(frozen.OfficialRefused, match="file YAML"):
         _run(env, spec)
     assert not Path(_root(spec)).exists()
 
