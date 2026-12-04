@@ -129,6 +129,15 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     - Il controllo vale per ogni `kind` diverso da `official`; un dataset senza `split_file` non ha ruoli (nessun
       controllo nel fit; `analyze` lo rifiuta già, D-72 C11). Le fixture sintetiche hanno macchine eval: i test
       esistenti passano il flag; il rifiuto senza flag è coperto da `tests/test_f9_eval_refusal.py`.
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente, decisioni del 2026-12-03): regola inversa
+  con `kind: official`.**
+  - **Realizzazione (passi 6b–6c, commit `672a3ef`):** con `kind: official` `fit` e `analyze` rifiutano ogni macchina
+    di sviluppo **e ogni macchina senza ruolo** (dataset senza `split_file`: nessuna prova che sia di valutazione, P-c),
+    dopo la risoluzione delle macchine e prima di leggere dati o scrivere (`src/utils/frozen.py::non_eval_refusal`);
+    `stats` con `kind: official` richiede `machine_role: eval` nel piano (`src/stats/plan.py::validate_stats_plan`).
+  - **Flag:** `--allow-eval-machines` con `kind: official` è un errore (codice 2) in `fit` e `analyze`, prima di ogni
+    altro controllo: il flag serve solo agli esperimenti non ufficiali.
+  - **Test:** `tests/test_f10_official.py` (macchine, ruolo nel piano, flag da API e da CLI), con prove di difetto.
 
 ### D-09 · 5 seed nella valutazione — APPROVATA · 2026-11-09
 - **Decisione:** 5 seed per gli AE nei run ufficiali; modelli deterministici una sola volta. Seed per il tuning: D-41.
@@ -157,6 +166,27 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     riportano in una sezione di questo registro alla chiusura di F10. Vale anche per la stessa formula di
     `piano_operativo.md`, sezione F10. Alternative scartate: `store/registry.csv` (registra i run, non i piani
     congelati); solo questo documento (testo libero, non controllabile dal codice).
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente, decisioni del 2026-12-03): realizzazione
+  di C5 e percorso delle config ufficiali.**
+  - **Rimando (C1):** le config degli esperimenti ufficiali stanno nella sottocartella **`configs/experiments/official/`**
+    (`official.yaml`, `official_tau0.yaml`). Il percorso `configs/experiments/official.yaml` della nota di rimando del
+    2026-11-16 e della sezione F10 di `piano_operativo.md` (elenco dei file) va letto così; il passo 7 del piano usa già
+    la sottocartella.
+  - **Registro dei file congelati (passi 6a e 6a-bis, commit `f0df5d2`, `7bac36a`):** `configs/frozen/registry.yaml`,
+    letto da `src/utils/frozen.py`. Campi: `format: 1`, `complete`, `experiments[]` (`name`, `config`,
+    `config_sha256`, `analysis_plan`, `plan_sha256`), `stats_plan` (`path`, `stats_plan_sha256`); percorsi relativi
+    POSIX, chiavi chiuse, nomi e config unici, un file con un solo ruolo (lo stesso piano di analisi può servire più
+    esperimenti). L'ordine di congelamento è imposto: `stats_plan` richiede tutti i piani di analisi, `complete: true`
+    richiede `stats_plan` e almeno un esperimento. Creato al passo 6 con `complete: false` e liste vuote: finché resta
+    così ogni stadio `official` rifiuta.
+  - **Verifica (`frozen.verify`):** ogni file registrato si ricarica e il suo hash si confronta con quello registrato;
+    la config deve avere `kind: official` e il nome della voce; il piano statistico `kind: official` e come ingressi
+    esattamente gli esperimenti registrati. Ogni stadio confronta inoltre il file in uso con la voce registrata.
+  - **Una sola radice (6a-bis):** registro, config, `configs/base.yaml` e `configs/models/` si leggono tutti dalla
+    radice del repository (`repo_root`), anche nei controlli degli stadi (`frozen.load_experiment(repo_root, …)`): una
+    modifica di `base.yaml` o di un file di `configs/models/` dopo il congelamento fa rifiutare il run.
+  - **Identità:** il registro non entra in nessun hash e gli stadi esplorativi non lo leggono mai (test 10 del passo 6,
+    con prova di difetto): `fit_key`, `analysis_id` e `stats_id` invariati.
 
 ### D-10 · OC-SVM, Isolation Forest, VAE — APPROVATA · 2026-11-09
 - **Decisione:** restano nel registro dei modelli e nei test; sono esclusi dai run ufficiali e dal tuning.
@@ -888,6 +918,12 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Realizzazione:** `src/tuning/selection.py::derived_untrained` (test `tests/test_f9_selection.py`, che valida i
     `params` con lo schema).
   - **Documenti:** piano F9 (passo 4); nota del 2026-11-30 su D-41.
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente): appaiamento obbligatorio con
+  `kind: official`.** La nota per F10 del 2026-11-20 diventa un controllo del codice: con `kind: official` ogni AE
+  addestrato compare in `run_models` insieme al suo `*_untrained`, e viceversa
+  (`src/utils/frozen.py::check_official_config`, con la relazione `untrained_of` dello schema); altrimenti `fit`,
+  `analyze` e `stats` rifiutano (codice 2). Test in `tests/test_f10_official.py`, con prova di difetto. Gli
+  esperimenti non ufficiali non cambiano.
 
 ### D-71 · Perimetro dei modelli DL — APPROVATA · 2026-11-16
 - **Testo della voce APERTA (storico, invariato):**
@@ -2592,6 +2628,22 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Identità:** `created_by` è fuori da ogni hash (`META_EXCLUDED`, `src/pipeline/fit.py:143`): `fit_key` e
     `FIT_CODE_VERSION` invariati.
   - **Realizzazione:** passo 6 di F10, con le altre protezioni dei run ufficiali (piano F10, nota del 2026-12-02).
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente, decisioni del 2026-12-03): rifiuto
+  superato, divieto di riuso realizzato (C2, C3).**
+  - **Superato:** «`kind: official`: `cli fit` lo rifiuta (non disponibile prima di F10)» del testo sopra. Dal passo 6b
+    `fit` accetta `kind: official` solo con il registro dei file congelati `complete` e verificato (nota del 2026-12-04
+    su D-09), albero git pulito e le protezioni dei run ufficiali.
+  - **C2, `fit`:** il divieto della nota del 2026-12-02 si applica a ogni `fits/<key>` dei compiti del run il cui
+    `meta.json` ha `created_by.kind` diverso da `official` o assente, **compresi i fit `failed`**
+    (`src/pipeline/fit.py::foreign_fits`). Il controllo gira sotto il lock e prima di `begin_run`: un rifiuto non
+    scrive righe nel registro.
+  - **C3, `analyze`:** lo stesso controllo sui fit che l'analisi legge, prima del lock e di nuovo sotto il lock (prima
+    dell'identità).
+  - **Semantica della verifica B:** cartella `fits/<key>` assente → compito nuovo, si procede; cartella senza
+    `meta.json`, con `meta.json` illeggibile o che non è una mappa → rifiuto. Restano ammessi la ripresa dopo
+    un'interruzione e il rifacimento di un fit `failed` prodotto da un run official.
+  - **Test:** `tests/test_f10_official_run.py` (commit `ef45820`), con prove di difetto; `fit_key` e
+    `FIT_CODE_VERSION` invariati.
 
 ### D-72 · Stadio di analisi (F6) — APPROVATA · 2026-11-12
 - **Decisione** (gli identificativi C1–C15, V10–V13 e A/B rimandano al piano F6 e alle modifiche dell'utente):
@@ -2916,6 +2968,17 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **`ANALYSIS_CODE_VERSION` 3 → 4** e golden di F6 rigenerata, che copre anche `machines`.
   - **Perimetro (C1):** il passo 3 tocca solo lo stadio di analisi; `stats` non legge `machines` fino al passo 5 (nota
     del passo 3 su D-73). `store.py` e `cli status --verify` non elencano le tabelle (verificato): invariati.
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente): rifiuto di `kind: official` superato.**
+  - **Superato:** «`kind: official` rifiutato fino a F10, come in `fit`» (perimetro). Dal passo 6b `analyze` accetta
+    `kind: official` con il registro dei file congelati `complete` e verificato, il piano di analisi registrato per
+    quell'esperimento e le protezioni dei run ufficiali (nota del 2026-12-04 su D-09 e su D-08); i fit letti sono
+    soggetti al divieto C3 (nota del 2026-12-04 su D-70).
+  - **Analisi esplorative e ufficiali separate:** l'`analysis_id` non contiene il `kind`, ma la cartella sì
+    (`runs/<kind>/<esperimento>/analyses/<analysis_id>/`, `Store.analysis_dir`): un `analyze` official controlla e
+    pubblica solo sotto `runs/official/` e non legge mai un'analisi sotto `runs/exploratory/`, anche con
+    `analysis_id` identico (verificato nel codice il 2026-12-04). Un'analisi esplorativa copiata a mano sotto
+    `runs/official/` è rifiutata da `stats` (`kind` di `analysis.json` e `config_sha256`; verifica A, test in
+    `tests/test_f10_official_run.py`).
 
 ### D-73 · Stadio di statistica e report (F7) — APPROVATA · 2026-11-16
 - **Decisione** (gli identificativi P1–P15 rimandano al piano F7):
@@ -3799,6 +3862,33 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     tra gli ingressi; altrimenti codice 2.
   - **Versioni:** `STATS_CODE_VERSION` 5 → 6; `REPORT_CODE_VERSION` 1 → 2 (conteggio delle macchine escluse nella
     tabella di RQ3, c0 per modello nel testo del blocco, valori nulli tolti in modo esplicito dalle figure di RQ3).
+- **Nota (2026-12-04, F10 passo 6, il testo sopra resta invariato; utente, decisioni del 2026-12-03): `kind: official`
+  in `stats`, percorsi e regola più severa sugli ingressi.**
+  - **Superato:** il rifiuto di `kind: official` «fino a F10» (P13; flusso, punto 2; codici di uscita, «`official`
+    prima di F10»). Dal passo 6b `stats` con `kind: official` richiede, prima di leggere gli ingressi: albero git
+    pulito, registro dei file congelati `complete` e verificato, piano statistico registrato e, per ogni ingresso,
+    config registrata, ricaricata dalla radice del repository e conforme alle protezioni (`src/stats/run.py`). Codice 2
+    per ogni rifiuto, compreso l'albero modificato al livello di `begin_run` (`OfficialRunRefused`).
+  - **Ruolo delle macchine:** con `kind: official` il piano richiede `machine_role: eval` (nota del 2026-12-04 su D-08).
+  - **Percorsi assoluti, proposta applicata** (limite di `paths.store_root` nella nota del passo 12 A+B): con
+    `kind: official` `paths.store_root` e `data.data_dir` devono essere relativi, senza `..`, radice o lettera di
+    unità (P-a); i run si lanciano dalla radice del repository, perché i percorsi relativi si risolvono contro la
+    cartella corrente (P-b). Vale per `fit`, `analyze` e `stats`.
+  - **Regola più severa sugli ingressi di `stats` official** (rimando alla regola della selezione di F9, nota del
+    2026-11-30 su D-41, `src/tuning/selection.py`): per ogni analisi d'ingresso sono **errori** la riga del registro
+    mancante (per i piani non ufficiali resta un avviso, P6), nessuna riga `completed`, una riga con `dirty` diverso da
+    `false` (compreso il valore vuoto) e `run.json` mancante, illeggibile o con `allow_eval_machines`
+    (`src/stats/inputs.py::_official_run_problems`). Differenze dalla regola di F9: `dirty` si legge dalle righe del
+    registro (F9 lo legge da `analysis.json`); nessun obbligo che le analisi stiano sullo stesso commit. Per gli altri
+    `kind` nulla cambia (test in `tests/test_f7_inputs.py`).
+  - **Rimando, versioni:** la riga «`STATS_CODE_VERSION` 4 → 5 (passo 5 di F10)» della nota C1 del 2026-12-02 è
+    superata: 4 → 5 al passo 2, 5 → 6 al passo 5 (nota di revisione del passo 2 e nota del passo 5).
+  - **Vincolo per il passo 8:** `stats.name` non può coincidere con il nome di un esperimento d'ingresso (regola di
+    `validate_stats_plan`, nota del passo 10), quindi nel piano statistico ufficiale il nome non può essere `official`.
+    Il nome del file `configs/stats/official.yaml` può restare. Nell'ambiente sintetico del passo 6 il nome è
+    `official_stats`.
+  - **Versioni del passo 6:** nessun aumento (`FIT_CODE_VERSION`, `ANALYSIS_CODE_VERSION`, `STATS_CODE_VERSION`,
+    `REPORT_CODE_VERSION` invariate); snapshot F1 e golden invariati.
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con

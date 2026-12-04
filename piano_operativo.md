@@ -1623,6 +1623,15 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel
       registro dei file congelati e nella sezione di `docs/decisioni.md`; `complete: true` all'ultimo commit; dopo il
       congelamento `configs/base.yaml` non si tocca più.
+      - **Punti aperti (2026-12-04; domande per l'utente, non decisioni):**
+        - (a) congelare anche il codice? Per esempio: commit di congelamento registrato nel registro dei file congelati
+          e `src/` invariato dopo quel commit, controllato all'avvio degli stadi `official`. Oggi il registro verifica
+          solo config e piani (con `configs/base.yaml` e `configs/models/` attraverso il `config_sha256`); il codice è
+          coperto solo dall'albero pulito, dal commit nella provenance e dalle versioni nel `fit_key`, nell'`analysis_id`
+          e nello `stats_id`, non da un vincolo esplicito;
+        - (b) con `complete: false` ogni stadio `official` rifiuta: il primo run `official` su dati reali avviene
+          quindi solo dopo il congelamento (ultimo commit del passo 9). Da confermare che nessuna prova `official` su
+          dati reali serve prima: la prova completa del passo 8 resta su dati sintetici in `tmp_path`.
   - **Scostamento approvato (2026-12-02, passo 2; note su D-72 e D-73):** `ANALYSIS_CODE_VERSION` 2 → 3 e
     `STATS_CODE_VERSION` 4 → 5 al passo 2 (VUS-PR), 3 → 4 al passo 3 e 5 → 6 al passo 5, ciascuno con le sue golden
     rigenerate nello stesso passo; il passo 4 è assorbito nei passi 2 e 3. Motivo: la suite resta verde alla fine di
@@ -1632,6 +1641,29 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     `cli status --verify` non elencano le tabelle, invariati); `src/stats/inputs.py`, `plan.py`
     (`TABLE_DESCRIPTORS`), `descriptors.py` e `rq3.py` passano al passo 5, con un solo aumento 5 → 6. `d_eff` si calcola
     senza BLAS: il rischio sulle ultime cifre dipendenti dai thread, sotto, non si applica più.
+  - **Nota di chiusura del passo 6 (2026-12-04; decisioni dell'utente del 2026-12-03; note del 2026-12-04 su D-08,
+    D-09, D-69, D-70, D-72, D-73):** passo completato in quattro sottopassi, ciascuno rivisto e approvato.
+    - **6a** (`f0df5d2`): registro dei file congelati `configs/frozen/registry.yaml` (`complete: false`, liste vuote)
+      e `src/utils/frozen.py` (validazione, `verify`, controlli per stadio); **6a-bis** (`7bac36a`): una sola radice,
+      con config, `configs/base.yaml` e `configs/models/` letti da `repo_root`;
+    - **6b** (`672a3ef`): `kind: official` sbloccato in `fit`, `analyze` e `stats`, con: registro `complete` e
+      verificato; albero git pulito controllato in anticipo e di nuovo in `begin_run`; macchine dev e senza ruolo
+      rifiutate (P-c), `machine_role: eval` obbligatorio in `stats`; `--allow-eval-machines` rifiutato; percorsi
+      relativi senza `..` (P-a); cartella corrente = radice del repository (P-b); appaiamento AE / `*_untrained`;
+      `OfficialRunRefused` ed `EnvironmentMismatch` mappati sul codice 2 della CLI;
+    - **6c** (`ef45820`): divieto di riuso dei fit non ufficiali in `fit` (C2, `failed` compresi) e in `analyze` (C3);
+      regola più severa sugli ingressi di `stats` official; verifiche A e B; run official completo
+      fit → analyze → stats su dati sintetici (test 11), con la variante del registro in ordine inverso;
+    - **6d**: solo documenti (questa nota, le note sul registro, `CLAUDE.md` §3.4 e §7).
+    - **Test:** `tests/test_f10_frozen.py`, `tests/test_f10_official.py`, `tests/test_f10_official_run.py`; prove di
+      difetto per ogni protezione, tutte rilevate. Suite al commit di 6c: 3986 superati, 3 saltati.
+    - **Invarianza:** nessun aumento di versione; `fit_key`, `analysis_id`, `stats_id`, snapshot F1 e golden invariati;
+      il registro non entra in nessun hash e gli stadi esplorativi non lo leggono.
+    - **Scostamento dal piano:** le config ufficiali stanno in `configs/experiments/official/` (C1, nota su D-09), non
+      in `configs/experiments/official.yaml` come nell'elenco dei file sopra.
+    - **Vincolo per il passo 8:** `stats.name` del piano statistico ufficiale non può essere `official` (coincide con
+      un esperimento d'ingresso; nota su D-73); il nome del file può restare.
+    - **Avvio dei run ufficiali:** dalla radice del repository (P-b), con albero pulito e registro `complete`.
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
     nella covarianza; thread registrati in `run.json`; superato dallo scostamento del passo 3); golden di F6, F7 e del report da rigenerare in passi separati,

@@ -147,6 +147,22 @@ esperimenti ufficiali, `official` (τ = 0,02, primario) e `official_tau0` (livel
 [42, 43, 44, 45, 46]; registro dei file congelati `configs/frozen/registry.yaml` (nota del 2026-12-02 su D-09). La
 scadenza del 2026-12-10 non è più vincolante (nota su D-54).
 
+**`kind: official` (passo 6 di F10, chiuso il 2026-12-04; note del 2026-12-04 su D-08, D-09, D-69, D-70, D-72, D-73).**
+`fit`, `analyze` e `stats` lo accettano **solo** con il registro dei file congelati `complete: true` e verificato
+(`src/utils/frozen.py`): finché il registro resta `complete: false` (fino all'ultimo commit del passo 9) ogni stadio
+`official` rifiuta. Protezioni, tutte con codice 2:
+- albero git pulito; config, `configs/base.yaml` e `configs/models/` letti dalla radice del repository e confrontati
+  con il registro;
+- solo macchine di valutazione (dev e senza ruolo rifiutate); `machine_role: eval` nel piano statistico;
+  `--allow-eval-machines` rifiutato;
+- `paths.store_root` e `data.data_dir` relativi, senza `..` (P-a); cartella corrente = radice del repository (P-b);
+- ogni AE insieme al suo `*_untrained` (D-69);
+- nessun riuso di fit con `created_by.kind` diverso da `official`, `failed` compresi (C2 in `fit`, C3 in `analyze`);
+- ingressi di `stats` official con riga `completed` del registro, `dirty` falso e `run.json` senza
+  `allow_eval_machines` (nota su D-73).
+Le config ufficiali stanno in `configs/experiments/official/` (C1); `stats.name` del piano ufficiale non può essere
+`official`. Gli stadi esplorativi non leggono mai il registro.
+
 **Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-02):**
 - **approvate:** D-01…D-26, D-30, D-32, D-33, D-34, D-36…D-41, D-43, D-44, D-45, D-46, D-50…D-77;
 - **aperte** (sezione D del registro): D-42, solo per livelli delle soglie e `n_past`, griglia di scoring, blocchi,
@@ -289,6 +305,10 @@ Tutti i comandi usano il suo interprete, dalla root, in PowerShell:
 - Stato e integrità dello store: `& $py -m src.cli status <esperimento.yaml> [--verify]`; pulizia delle cartelle
   temporanee orfane: `& $py -m src.cli clean-tmp <esperimento.yaml>`.
 - Statistiche (F7, solo se richiesto): `& $py -m src.cli stats <piano_stats.yaml> --input <esperimento.yaml> <analysis_id> [--input ...]`.
+- Run `official` (F11, li lancia l'utente): stessi comandi, con config e piani registrati, ammessi solo con
+  `configs/frozen/registry.yaml` `complete: true`; si lanciano dalla **radice del repository** (P-b: la cartella corrente
+  deve coincidere con la radice, perché i percorsi relativi delle config si risolvono contro di essa), con albero git
+  pulito e senza `--allow-eval-machines`.
 - Report (F7): `& $py -m src.cli report <store/stats/<stats_id>> --out <cartella_nuova> [--decimal comma|point]`; i report d'esempio vanno in `reports_local/` (esclusa da git).
 - Parità con la pipeline storica (M1): `& $py scripts/parity_report.py --reference <run_storico> --store store --experiment <esperimento.yaml> --analysis-id <id> [--rerun <riesecuzione>] --out <cartella_nuova>`.
 - Pipeline storica (congelata, solo se richiesto):
