@@ -12,7 +12,9 @@ Regole fissate prima di vedere il grafico:
     massimo diverso dal minimo; nessuna eccezione (``select_sensors``);
   * eventi: tratti massimali di istanti con etichetta 1 (``label_events``), stessa definizione di ``n_events`` dello
     stadio di analisi; nella regione valutata dello scenario primario (test senza i primi e gli ultimi W−1 istanti,
-    D-20, D-22) si contano sulle label ritagliate, come nella pipeline.
+    D-20, D-22) si contano sulle label ritagliate, come nella pipeline;
+  * le fasce degli eventi hanno la loro larghezza reale; una riga sopra il primo pannello porta una tacca
+    all'inizio di ogni evento del test, così anche gli eventi brevi sono visibili e contabili.
 
 Uscite in una cartella nuova (mai sovrascritta): ``smd_esempio.pdf`` (vettoriale), ``smd_esempio.png`` (200 dpi),
 ``info.json``. Codici di uscita: 0 fatto; 2 argomenti non validi, cartella esistente o macchina non di sviluppo.
@@ -44,6 +46,12 @@ PNG_DPI = 200
 LINE_COLOR = "#1a1a1a"       # dati: linea scura
 EVENT_COLOR = "#d62728"      # fasce: chiare per trasparenza, grigio chiaro in bianco e nero
 EVENT_ALPHA = 0.22
+TICK_ROW_RATIO = 0.18        # altezza della riga delle tacche rispetto a un pannello
+TICK_MARKER = "|"            # tacca verticale sottile all'inizio di ogni evento del test: due inizi vicini
+TICK_SIZE = 7.0              # (117 istanti ≈ 0,3 mm a 15 cm) restano separati, un triangolo li fonderebbe
+TICK_WIDTH = 0.35            # spessore della tacca (pt): sottile, per separare inizi vicini
+TICK_COLOR = "#1a1a1a"       # scuro: leggibile in bianco e nero
+TICK_GID = "event_starts"    # identifica l'artista delle tacche (test)
 
 
 # ---------------------------------------------------------------- funzioni pure
@@ -82,8 +90,15 @@ def _it_dec(v, _pos=None) -> str:
     return f"{v:g}".replace(".", ",")
 
 
+def event_start_positions(n_train: int, events: List[Tuple[int, int]]) -> List[float]:
+    """Ascissa della tacca di ogni evento: bordo sinistro della sua fascia sulla serie train + test."""
+    return [n_train + s - 0.5 for s, _ in events]
+
+
 def make_figure(series: np.ndarray, n_train: int, sensors: List[int], events: List[Tuple[int, int]]):
-    """4 pannelli impilati, asse orizzontale condiviso (indice dell'istante sulla serie train + test)."""
+    """Riga di tacche (inizio di ogni evento del test) sopra 4 pannelli impilati, asse orizzontale condiviso
+    (indice dell'istante sulla serie train + test). Le fasce degli eventi hanno la loro larghezza reale: la tacca
+    rende visibili e contabili anche gli eventi di pochi istanti."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -94,7 +109,13 @@ def make_figure(series: np.ndarray, n_train: int, sensors: List[int], events: Li
     rc = {"font.size": FONT_PT, "axes.labelsize": FONT_PT, "xtick.labelsize": FONT_PT, "ytick.labelsize": FONT_PT,
           "legend.fontsize": FONT_PT, "pdf.fonttype": 42, "ps.fonttype": 42}
     with plt.rc_context(rc):
-        fig, axes = plt.subplots(len(sensors), 1, sharex=True, figsize=(FIG_W_CM * CM, FIG_H_CM * CM))
+        fig, all_axes = plt.subplots(len(sensors) + 1, 1, sharex=True, figsize=(FIG_W_CM * CM, FIG_H_CM * CM),
+                                     gridspec_kw={"height_ratios": [TICK_ROW_RATIO] + [1] * len(sensors)})
+        tick_ax, axes = all_axes[0], all_axes[1:]
+        tick_ax.plot(event_start_positions(n_train, events), [0.5] * len(events), ls="none", marker=TICK_MARKER,
+                     ms=TICK_SIZE, mew=TICK_WIDTH, color=TICK_COLOR, clip_on=False, gid=TICK_GID)
+        tick_ax.set_ylim(0, 1)
+        tick_ax.axis("off")
         t = np.arange(len(series))
         for ax, j in zip(axes, sensors):
             for s, e in events:
@@ -111,11 +132,23 @@ def make_figure(series: np.ndarray, n_train: int, sensors: List[int], events: Li
         axes[-1].xaxis.set_major_formatter(FuncFormatter(_it_int))
         axes[-1].set_xlabel("istante (indice)")
         handles = [Line2D([], [], color="black", ls=(0, (4, 2)), lw=0.9, label="fine del train"),
-                   Patch(facecolor=EVENT_COLOR, alpha=EVENT_ALPHA, lw=0, label="evento")]
-        fig.legend(handles=handles, loc="upper center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 1.0))
+                   Patch(facecolor=EVENT_COLOR, alpha=EVENT_ALPHA, lw=0, label="evento"),
+                   Line2D([], [], ls="none", marker=TICK_MARKER, ms=TICK_SIZE, mew=TICK_WIDTH, color=TICK_COLOR,
+                          label="inizio di un evento")]
+        fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.0))
         fig.align_ylabels(axes)
         fig.tight_layout(rect=(0, 0, 1, 0.95), h_pad=0.6)
     return fig
+
+
+def event_tick_artists(fig) -> list:
+    """Artisti delle tacche di inizio evento (identificati da ``TICK_GID``)."""
+    return [ln for ax in fig.axes for ln in ax.get_lines() if ln.get_gid() == TICK_GID]
+
+
+def n_event_ticks(fig) -> int:
+    """Numero di tacche disegnate."""
+    return sum(len(ln.get_xdata()) for ln in event_tick_artists(fig))
 
 
 # ---------------------------------------------------------------- main
@@ -172,6 +205,9 @@ def main(argv=None) -> int:
     }
 
     fig = make_figure(series, len(train), sensors, events)
+    info["n_event_start_ticks"] = n_event_ticks(fig)
+    if info["n_event_start_ticks"] != len(events):
+        raise RuntimeError(f"tacche disegnate {info['n_event_start_ticks']} != eventi {len(events)}")
     out.mkdir(parents=True)
     fig.savefig(out / "smd_esempio.pdf")
     fig.savefig(out / "smd_esempio.png", dpi=PNG_DPI)

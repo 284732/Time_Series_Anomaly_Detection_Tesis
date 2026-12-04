@@ -81,6 +81,24 @@ def test_events_match_pipeline_definition():
         assert mod.label_events(y) == [(int(s), int(e)) for s, e in _segments(y)]
 
 
+def test_one_tick_per_event_at_event_start():
+    mod = _script()
+    n_train = 30
+    series = np.random.default_rng(2).random((70, 5)).astype(np.float32)
+    events = mod.label_events(np.array([0, 0, 1, 1, 1, 0, 1, 0] + [0] * 32))   # 2 eventi, uno di 1 istante
+    fig = mod.make_figure(series, n_train, [0, 1, 2, 3], events)
+    assert mod.n_event_ticks(fig) == len(events) == 2
+    (ln,) = mod.event_tick_artists(fig)
+    assert list(ln.get_xdata()) == [n_train + 2 - 0.5, n_train + 6 - 0.5]
+    # la riga delle tacche sta sopra il primo pannello dei sensori
+    tick_ax, first = ln.axes, fig.axes[1]
+    assert tick_ax is fig.axes[0] and tick_ax.get_position().y0 >= first.get_position().y1
+    labels = [t.get_text() for t in fig.legends[0].get_texts()]
+    assert labels == ["fine del train", "evento", "inizio di un evento"]
+    # nessuna tacca senza eventi
+    assert mod.n_event_ticks(mod.make_figure(series, n_train, [0, 1, 2, 3], [])) == 0
+
+
 def test_window_size_constant_matches_base_config():
     mod = _script()
     assert mod.window_size_from_base() == W
@@ -190,6 +208,7 @@ def test_dev_run_outputs_and_reads_only_its_own_files(tmp_path, opened):
     assert info["n_train"] == T_TRAIN and info["n_test"] == T_TEST
     y = _labels()
     assert info["n_events_test"] == 6
+    assert info["n_event_start_ticks"] == 6
     assert info["prevalence_test"] == pytest.approx(y.sum() / T_TEST)
     lo, hi = W - 1, T_TEST - (W - 1)
     assert info["eval_region"] == [lo, hi]
