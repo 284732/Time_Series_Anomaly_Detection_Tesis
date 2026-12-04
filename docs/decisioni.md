@@ -187,6 +187,29 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     modifica di `base.yaml` o di un file di `configs/models/` dopo il congelamento fa rifiutare il run.
   - **Identità:** il registro non entra in nessun hash e gli stadi esplorativi non lo leggono mai (test 10 del passo 6,
     con prova di difetto): `fit_key`, `analysis_id` e `stats_id` invariati.
+- **Nota (2026-12-04, F10 passo 7, il testo sopra resta invariato; utente, decisioni del 2026-12-04): config
+  ufficiali generate.**
+  - **Realizzazione (commit `247973f`):** `configs/experiments/official/official.yaml` e `official_tau0.yaml`, generate
+    da `scripts/make_official_experiments.py` (`src/tuning/official.py`) a partire da `configs/tuning/selected.yaml`,
+    `configs/base.yaml` e `configs/dev_machines.yaml`; `experiment.seeds` = [42, 43, 44, 45, 46] in entrambe, garantiti
+    da `tests/test_f10_official_configs.py` (la garanzia promessa dalla nota del 2026-12-02 sopra). Dettagli nella nota
+    di chiusura del passo 7, sezione F10 di `piano_operativo.md`.
+  - **Criterio (L1, riformulazione approvata):** nessun valore scritto a mano; ogni valore viene da un file sorgente
+    verificato o da una costante del generatore con il suo ID di decisione, controllata da un test. Costanti: seed
+    (D-09), `min_range` 0,02 (D-40) e 0,0 (D-42), 22 macchine (D-08), cartella (C1), `paths.store_root`.
+  - **`paths.store_root` = `store_official` (L4, opzione (b)),** con la riga `store_official/` in `.gitignore` nello
+    stesso commit (un file non tracciato renderebbe l'albero modificato e farebbe rifiutare il run). Motivi:
+    - **lock indipendente** da quello dello store esplorativo: i run ufficiali durano circa 26 h e non bloccano né sono
+      bloccati da lavoro esplorativo;
+    - **archiviazione:** i risultati della tesi stanno in una cartella che contiene solo quelli;
+    - **nessun blocco per C2:** un fit esplorativo con lo stesso `fit_key` non può trovarsi nello store ufficiale e far
+      rifiutare il run (divieto di riuso, nota del 2026-12-04 su D-70).
+    Alternativa scartata: (a) `store`, già ignorato da git e protetto da C2 e C3. `paths.store_root` entra nel
+    `config_sha256`, non nel `fit_key`.
+  - **Dichiarazioni:** scoring selezionato fuori dalla config, verificato al passo 8 (L2); doppio uso del simbolo τ,
+    nella tesi τ per `min_range` e simbolo distinto per il τ di Kendall (L3); `grid.yaml` e
+    `configs/analysis/tuning.yaml` non congelati dal registro, punto aperto (a) del passo 9 (L5); più casi di D-44
+    attesi con τ = 0 (L6). Testo completo nella nota di chiusura del passo 7.
 
 ### D-10 · OC-SVM, Isolation Forest, VAE — APPROVATA · 2026-11-09
 - **Decisione:** restano nel registro dei modelli e nei test; sono esclusi dai run ufficiali e dal tuning.

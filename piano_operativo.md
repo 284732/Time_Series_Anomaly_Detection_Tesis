@@ -1620,6 +1620,10 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       validatore copre solo i modelli di `rq2`: nota del passo 5 su D-73); prova completa
       fit → analyze → stats → report su dati sintetici con piani della stessa struttura e `kind: official`, in
       `tmp_path`, per scoprire prima del congelamento i livelli dichiarati assenti;
+      - **Promemoria dal passo 7 (2026-12-04):** (L2) la terna di scoring di `selected.yaml` non è nelle config degli
+        esperimenti: il test contro `selected.yaml` di questo passo la copre per tutti i modelli (livelli del piano di
+        analisi e mappa c0); (L3) nella nota del passo e nella tesi τ indica `min_range` e il τ di Kendall
+        (`tau_reference`, D-73 P11) ha un simbolo distinto;
     - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel
       registro dei file congelati e nella sezione di `docs/decisioni.md`; `complete: true` all'ultimo commit; dopo il
       congelamento `configs/base.yaml` non si tocca più.
@@ -1628,7 +1632,10 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
           e `src/` invariato dopo quel commit, controllato all'avvio degli stadi `official`. Oggi il registro verifica
           solo config e piani (con `configs/base.yaml` e `configs/models/` attraverso il `config_sha256`); il codice è
           coperto solo dall'albero pulito, dal commit nella provenance e dalle versioni nel `fit_key`, nell'`analysis_id`
-          e nello `stats_id`, non da un vincolo esplicito;
+          e nello `stats_id`, non da un vincolo esplicito. Caso collegato (L5, nota di chiusura del passo 7): il
+          generatore delle config ufficiali verifica `selected.yaml` anche contro `configs/tuning/grid.yaml` e
+          `configs/analysis/tuning.yaml`, che il registro non congela; una loro modifica dopo il congelamento fa
+          fallire `tests/test_f10_official_configs.py` ma non un run `official`;
         - (b) con `complete: false` ogni stadio `official` rifiuta: il primo run `official` su dati reali avviene
           quindi solo dopo il congelamento (ultimo commit del passo 9). Da confermare che nessuna prova `official` su
           dati reali serve prima: la prova completa del passo 8 resta su dati sintetici in `tmp_path`.
@@ -1664,6 +1671,43 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
     - **Vincolo per il passo 8:** `stats.name` del piano statistico ufficiale non può essere `official` (coincide con
       un esperimento d'ingresso; nota su D-73); il nome del file può restare.
     - **Avvio dei run ufficiali:** dalla radice del repository (P-b), con albero pulito e registro `complete`.
+  - **Nota di chiusura del passo 7 (2026-12-04; decisioni dell'utente del 2026-12-04; nota del 2026-12-04 su D-09,
+    passo 7):** passo completato in due sottopassi, ciascuno rivisto e approvato.
+    - **7a** (`247973f`): `src/tuning/official.py` e `scripts/make_official_experiments.py [--check]` generano
+      `configs/experiments/official/official.yaml` (τ = `min_range` = 0,02, primario) e `official_tau0.yaml` (τ = 0)
+      da `configs/tuning/selected.yaml` (letto con `split_variant.load_selected`: griglia, piano di tuning e `derived`
+      di D-69 verificati), `configs/base.yaml` (protocollo canonico per esteso) e `configs/dev_machines.yaml` (22
+      macchine `eval`, nomi espliciti nell'ordine del file). Costanti del generatore con il loro ID: seed
+      [42, 43, 44, 45, 46] (D-09), `min_range` 0,02 nel primario (D-40, rifiuto se `base.yaml` ne ha un altro) e 0,0
+      in `official_tau0` (D-42), 22 macchine (D-08), `store_official`. I due file differiscono solo per
+      `experiment.name` e `preprocessing.min_range`; l'intestazione riporta fonti con sha256, costanti con ID e, per
+      ogni modello, slot, `params` e terna di scoring selezionata (commento, come in F9). `.gitignore`:
+      `store_official/`;
+    - **7b**: solo documenti (questa nota, la nota sul passo 7 di D-09, il promemoria nel passo 8 e il rimando nel
+      punto aperto (a) del passo 9).
+    - **Criterio (riformulato, L1):** nessun valore scritto a mano; ogni valore viene da un file sorgente verificato o
+      da una costante del generatore con il suo ID di decisione, controllata da un test. Il criterio letterale «solo da
+      `selected.yaml`» non era realizzabile: seed, τ = 0, nomi, cartella e store non vi compaiono.
+    - **Test:** `tests/test_f10_official_configs.py` (30): file uguali all'uscita del generatore e cartella con i soli
+      due file; `params` e `config_id` della config risolta uguali a `selected.yaml` (AE non addestrati compresi) e a
+      `f9_split_60_20_20`, con lo stesso protocollo; 5 seed; 22 macchine `eval` secondo lo spec del dataset, nessuna
+      dev; differenza tra i file solo in nome e `min_range`; `fit_payload` identici salvo `preprocessing`, `config_id`
+      uguali e `fit_key` disgiunti tra i due esperimenti (D-73 P6 (ii) anticipato); `check_official_config` e
+      `non_eval_refusal` superati; `frozen.verify_files` superato con un registro costruito in memoria; prove di
+      difetto su controlli, generatore e script, tutte rilevate. Suite al commit di 7a: 4016 superati, 3 saltati.
+    - **Invarianza:** registro dei file congelati invariato (`complete: false`, liste vuote, controllato da un test);
+      nessun aumento di versione; `fit_key`, `analysis_id`, `stats_id`, snapshot F1 e golden invariati.
+    - **Dichiarazioni (L2, L3, L5, L6):**
+      - lo scoring selezionato non è nella config dell'esperimento: entra nel piano di analisi (livelli) e nel piano
+        statistico (mappa c0) e si verifica contro `selected.yaml` al passo 8;
+      - il simbolo τ ha due usi nei documenti: `min_range` (questo passo, D-40, D-42) e il τ di Kendall
+        (`tau_reference`, D-73 P11). Nella tesi τ indica `min_range` e il τ di Kendall ha un simbolo distinto
+        (promemoria nel passo 8);
+      - la verifica del passo 7 dipende anche da `configs/tuning/grid.yaml` e `configs/analysis/tuning.yaml`, che il
+        registro non congela: una loro modifica dopo il congelamento fa fallire il test del passo 7 ma non un run
+        `official`, che controlla solo il `config_sha256` della config risolta. Collegato al punto aperto (a) del
+        passo 9;
+      - con τ = 0 sono attesi più casi di D-44 in `official_tau0` (rischio già elencato sotto).
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
     nella covarianza; thread registrati in `run.json`; superato dallo scostamento del passo 3); golden di F6, F7 e del report da rigenerare in passi separati,
