@@ -18,7 +18,9 @@ Controlli, nell'ordine:
      a quelli dell'analisi; ``data_version`` unico per macchina;
   4. l'analisi deriva dalla config: ``fit_key`` e chiavi della baseline random ricostruiti (``fit.plan_tasks``) uguali
      a quelli di ``components``; macchine di ``labels_versions`` = macchine della config;
-  5. registro: ``config_sha256`` della riga del run diverso → errore; riga mancante → avviso;
+  5. registro: ``config_sha256`` della riga del run diverso → errore; riga mancante → avviso, errore con un piano
+     ``kind: official``, che richiede anche (F10 passo 6c, come la regola più severa di F9) una riga ``completed``,
+     nessuna riga con ``dirty`` diverso da ``false`` e ``run.json`` del run presente e senza ``allow_eval_machines``;
   6. tabelle: schema, ``analysis_id``, numero di righe di ``analysis.json``, ruolo delle macchine = ``machine_role`` del
      piano (P13), un solo preprocessing per esperimento; (i) un solo fit per (model, config_id, machine, seed);
      6-bis. tabella ``machines`` (F10 passo 5, nota su D-73): obbligatoria da ``analysis_code_version`` 4 (schema,
@@ -177,6 +179,36 @@ def resolve_machines(cfg, datasets_dir: Union[str, Path]) -> Tuple[Manifest, Tup
 
 
 # ---------------------------------------------------------------- un ingresso
+RUN_JSON = "run.json"                              # come analyze.RUN_JSON (questo modulo non importa analyze)
+ALLOW_EVAL_KEY = "allow_eval_machines"             # come fit.ALLOW_EVAL_KEY
+
+
+def _official_run_problems(p: str, store: Store, cfg, doc: Mapping[str, Any],
+                           rows: Sequence[Mapping[str, Any]]) -> List[str]:
+    """Con un piano ``kind: official`` (F10 passo 6c, decisione dell'utente del 2026-12-03; rimanda alla regola più
+    severa della selezione di F9, ``src/tuning/selection.py``): il run di analisi ha una riga ``completed`` del
+    registro, nessuna riga con ``dirty`` diverso da ``false``, ``run.json`` presente e senza ``allow_eval_machines``.
+    (La riga mancante è già un errore nel chiamante.)"""
+    rid = doc.get("run_id")
+    out = []
+    if rows and not any(r.get("status") == "completed" for r in rows):
+        out.append(f"{p}: nessuna riga 'completed' del registro per il run di analisi {rid} (stati "
+                   f"{sorted({str(r.get('status')) for r in rows})})")
+    dirty = sorted({str(r.get("dirty")) for r in rows if r.get("dirty") != "false"})
+    if dirty:
+        out.append(f"{p}: il registro registra per il run di analisi {rid} un albero git modificato o non "
+                   f"verificabile (dirty {dirty})")
+    rj = store.root / "runs" / cfg.kind / cfg.name / str(rid) / RUN_JSON
+    try:
+        run_json = json.loads(rj.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        out.append(f"{p}: {RUN_JSON} del run di analisi {rid} mancante o illeggibile ({type(exc).__name__})")
+    else:
+        if not isinstance(run_json, dict) or ALLOW_EVAL_KEY in run_json:
+            out.append(f"{p}: {RUN_JSON} del run di analisi {rid} registra {ALLOW_EVAL_KEY} (D-08) o non è una mappa")
+    return out
+
+
 def _load_one(plan: sp.StatsPlan, cfg, aid: str, declared: Mapping[str, Any], datasets_dir,
               failures: List[str], warnings: List[str]) -> Optional[StatsInput]:
     name = cfg.name
@@ -278,12 +310,19 @@ def _load_one(plan: sp.StatsPlan, cfg, aid: str, declared: Mapping[str, Any], da
     # 5. registro
     rows = [r for r in store.read_registry() if r.get("run_id") == doc.get("run_id")
             and r.get("stage") == ANALYZE_STAGE]
+    official = plan.kind == sp.OFFICIAL
     if not rows:
-        warnings.append(f"{p}: nessuna riga del registro per il run {doc.get('run_id')}: config_sha256 non riscontrato "
-                        "(il registro è un riscontro, V13)")
+        msg = (f"{p}: nessuna riga del registro per il run {doc.get('run_id')}: config_sha256 non riscontrato "
+               "(il registro è un riscontro, V13)")
+        if official:
+            failures.append(msg + "; con kind official è un errore (F10 passo 6c, come la regola più severa di F9)")
+        else:
+            warnings.append(msg)
     elif any(r.get("config_sha256") != csha for r in rows):
         failures.append(f"{p}: il registro registra per il run {doc.get('run_id')} un config_sha256 diverso da quello "
                         "calcolato dalla config")
+    if official:
+        failures += _official_run_problems(p, store, cfg, doc, rows)
 
     out = StatsInput(experiment=name, kind=cfg.kind, analysis_id=aid, analysis_dir=adir, analysis_json=doc,
                      analysis_json_sha256=hashlib.sha256(raw).hexdigest(),

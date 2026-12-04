@@ -36,6 +36,16 @@ PLAN = {"scenarios": ["primary"], "window_time_aggs": ["last"],
         "thresholds": {"static_pct": [98.0], "roll_quantile": [], "roll_robust_z": [], "oracle": False},
         "pa": []}
 UNTRAINED_CONV = {"channels": [16, 32], "latent_dim": 8, "score_batch_size": 64}
+# Run completo (passo 6c, test 11): piano di analisi dell'ambiente di F7 (test_context richiede step 1, D-60)
+FULL_PLAN = {"scenarios": ["primary", "test_context"], "window_time_aggs": ["last", "mean"],
+             "scorings": [{"sensor_agg": "mean", "normalizer": "none"}, {"sensor_agg": "max", "normalizer": "std"}],
+             "ts_aggs": ["last", "mean"],
+             "thresholds": {"static_pct": [98.0], "roll_quantile": [{"level": 99.0, "n_past": 20}],
+                            "roll_robust_z": [{"level": 95.0, "n_past": 20}], "oracle": True},
+             "pa": ["static_pct", "oracle"]}
+FULL_MODELS = ("pca", "input_norm")
+STATIC = {"policy": "static_pct", "level": 98.0}
+ROLLQ = {"policy": "roll_quantile", "level": 99.0, "n_past": 20}
 
 
 def write_yaml(path: Path, data: Any) -> None:
@@ -44,9 +54,10 @@ def write_yaml(path: Path, data: Any) -> None:
 
 
 def experiment(name: str, min_range: float, *, run_models: Sequence[str] = ("input_norm",),
-               machines: Sequence[str] = (EVAL,), data_dir: str = "synth/data", store_root: str = "store") -> dict:
+               machines: Sequence[str] = (EVAL,), data_dir: str = "synth/data", store_root: str = "store",
+               step: Optional[int] = None) -> dict:
     """Specifica di un esperimento official sintetico (``split3``, seed 42), con percorsi relativi."""
-    raw = synth_spec(data_dir, store_root, mode="split3", seeds=(42,), run_models=tuple(run_models))
+    raw = synth_spec(data_dir, store_root, mode="split3", step=step, seeds=(42,), run_models=tuple(run_models))
     raw["experiment"] = {"name": name, "kind": "official", "seeds": [42]}
     raw["data"]["machines"] = list(machines)
     raw["preprocessing"]["min_range"] = min_range
@@ -81,18 +92,67 @@ def stats_plan(registered: Dict[str, tuple]) -> dict:
     return plan
 
 
-def registry(root: Path, complete: bool = True) -> dict:
+def full_stats_plan(root: Path, registered: Dict[str, tuple]) -> dict:
+    """Piano statistico official coerente con gli esperimenti del run completo (modelli ``FULL_MODELS``, livelli di
+    ``FULL_PLAN``; struttura del piano di ``tests/test_f7_inputs.py::raw_plan``), con B = 10.000 (D-36)."""
+    cfg = frozen.load_experiment(root, root / EXP["official"])
+
+    def scored(m, w="last", s="mean", n="none"):
+        return {"model": m, "config_id": cfgmod.config_id(cfg.models[m]), "window_time_agg": w, "sensor_agg": s,
+                "normalizer": n}
+
+    def ref(m):
+        return {"model": m, "config_id": cfgmod.config_id(cfg.models[m])}
+    pca, inorm = scored("pca"), scored("input_norm")
+    return {
+        "stats": {"name": "official_stats", "kind": "official", "machine_role": "eval"},
+        "inputs": [{"experiment": n, "config_sha256": c, "plan_sha256": p} for n, (c, p) in registered.items()],
+        "primary_experiment": "official",
+        "exclusions": {"failed_fit": "exclude_machine_pair", "nonfinite_loss": "error",
+                       "nonfinite_cal": "exclude_machine_pair", "nonfinite_test": "keep",
+                       "nan_rows": {r: "exclude_machine_pair" for r in tp.ts.NAN_REASONS},
+                       "min_events": {"n": 1, "action": "exclude_machine_pair"}, "exclude_fit_sensitivity": False},
+        "descriptive": [{"table": "free", "metric": "ap_norm", "scenario": "primary", "ts_agg": "last",
+                         "threshold": None}],
+        "descriptive_baselines": [],
+        "rq2": {"metric": "ap_norm", "reference": pca, "family": [inorm], "delta": 0.05, "alpha": 0.05,
+                "ci": {"method": "stratified_bootstrap_t", "n_boot": 10_000, "seed": 1},
+                "sign_flip": True, "min_machines_per_group": 5, "baselines": [], "random_baseline": False},
+        "rq1a": {"eta2_principal": "without_machine", "blocks": [
+            {"name": "measure", "table": "thr", "metric": "f1", "models": [pca, inorm],
+             "factors": {"ts_agg": ["last", "mean"], "scenario": ["primary", "test_context"],
+                         "threshold": [STATIC, {"policy": "oracle"}], "pa": [False, True]},
+             "tau_reference": {"ts_agg": "last", "scenario": "primary", "threshold": STATIC, "pa": False},
+             "delta_reference": pca}]},
+        "rq1b": {"eta2_principal": "total", "blocks": [
+            {"name": "design", "table": "thr", "metric": "f1", "models": [ref("pca"), ref("input_norm")],
+             "factors": {"scoring": [{"window_time_agg": "last", "sensor_agg": "mean", "normalizer": "none"},
+                                     {"window_time_agg": "mean", "sensor_agg": "max", "normalizer": "std"}],
+                         "threshold": [STATIC, ROLLQ], "preproc": ["official", "official_tau0"]},
+             "tau_reference": {"scoring": {"window_time_agg": "last", "sensor_agg": "mean", "normalizer": "none"},
+                               "threshold": STATIC, "preproc": "official"},
+             "delta_reference": ref("pca")}]},
+        "rq3": None,
+        "rq4": {"eta2_principal": "without_machine", "metrics": ["f1", "fpr"], "descriptive_metrics": [],
+                "models": [pca, inorm], "thresholds": [STATIC, ROLLQ], "offset_indicator": True},
+    }
+
+
+def registry(root: Path, complete: bool = True, reverse: bool = False) -> dict:
+    items = list(config_hashes(root).items())
     return {"format": 1, "complete": complete,
             "experiments": [{"name": n, "config": EXP[n], "config_sha256": c, "analysis_plan": ANALYSIS,
-                             "plan_sha256": p} for n, (c, p) in config_hashes(root).items()],
+                             "plan_sha256": p} for n, (c, p) in (items[::-1] if reverse else items)],
             "stats_plan": {"path": STATS,
                            "stats_plan_sha256": sp.stats_plan_sha256(sp.load_stats_plan(root / STATS))}}
 
 
-def freeze(root: Path, complete: bool = True, message: str = "congelamento") -> None:
+def freeze(root: Path, complete: bool = True, message: str = "congelamento", full: bool = False,
+           reverse: bool = False) -> None:
     """Riscrive piano statistico e registro coerenti con i file presenti e committa tutto (albero pulito)."""
-    write_yaml(root / STATS, stats_plan(config_hashes(root)))
-    write_yaml(frozen.registry_path(root), registry(root, complete))
+    h = config_hashes(root)
+    write_yaml(root / STATS, full_stats_plan(root, h) if full else stats_plan(h))
+    write_yaml(frozen.registry_path(root), registry(root, complete, reverse))
     commit(root, message)
 
 
@@ -103,10 +163,15 @@ def commit(root: Path, message: str) -> None:
 
 def build_repo(root: Path, *, mutate: Optional[Callable[[dict], None]] = None,
                mutate_tau0: Optional[Callable[[dict], None]] = None, complete: bool = True,
-               register: bool = True, nosplit: bool = False, **exp_kw) -> Dict[str, Path]:
+               register: bool = True, nosplit: bool = False, full: bool = False, reverse: bool = False,
+               **exp_kw) -> Dict[str, Path]:
     """Repository official sintetico. ``mutate`` modifica la specifica di ``official`` prima del congelamento (le
     protezioni si provano su config registrate: i controlli puri della config non dipendono dal registro);
-    ``register=False`` = nessun registro; ``nosplit`` = dataset senza ``split_file`` (P-c)."""
+    ``register=False`` = nessun registro; ``nosplit`` = dataset senza ``split_file`` (P-c); ``full`` = run completo
+    (``FULL_MODELS``, ``FULL_PLAN``, step 1, piano statistico ``full_stats_plan``); ``reverse`` = esperimenti del
+    registro in ordine inverso."""
+    if full:
+        exp_kw = dict({"run_models": FULL_MODELS, "step": 1}, **exp_kw)
     make_repo(root)
     with open(root / ".gitignore", "a", encoding="utf-8") as fh:
         fh.write("synth/\n")
@@ -125,9 +190,9 @@ def build_repo(root: Path, *, mutate: Optional[Callable[[dict], None]] = None,
         mutate_tau0(tau0)
     write_yaml(root / EXP["official"], off)
     write_yaml(root / EXP["official_tau0"], tau0)
-    write_yaml(root / ANALYSIS, copy.deepcopy(PLAN))
+    write_yaml(root / ANALYSIS, copy.deepcopy(FULL_PLAN if full else PLAN))
     if register:
-        freeze(root, complete)
+        freeze(root, complete, full=full, reverse=reverse)
     else:
         write_yaml(root / STATS, stats_plan(config_hashes(root)))
         commit(root, "senza registro")

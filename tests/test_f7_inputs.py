@@ -382,6 +382,22 @@ def test_registry_mismatch_is_an_error_and_missing_row_a_warning(env, work):
     assert len(out.warnings) == 1 and "nessuna riga del registro" in out.warnings[0]
 
 
+def test_stricter_official_registry_rule_does_not_apply_to_exploratory_plans(env, work):
+    """F10 passo 6c: con un piano esplorativo righe non ``completed``, ``dirty`` vero e ``allow_eval_machines`` in
+    ``run.json`` (presente: l'ambiente lancia le analisi con il flag) restano ammessi, nessun avviso nuovo."""
+    path = work / STORE / "registry.csv"
+    with open(path, encoding="utf-8", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    kept = [dict(r, dirty="true") for r in rows if not (r["stage"] == "analyze" and r["status"] == "completed")]
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=REGISTRY_COLUMNS)
+        w.writeheader()
+        w.writerows(kept)
+    run_jsons = list((work / STORE / "runs" / "exploratory").glob("*/*/run.json"))
+    assert run_jsons and all("allow_eval_machines" in json.loads(p.read_text(encoding="utf-8")) for p in run_jsons)
+    assert load(env).warnings == []
+
+
 def test_machine_role_must_match_the_plan(env):
     raw = raw_plan(env)
     raw["stats"]["machine_role"] = "dev"

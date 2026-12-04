@@ -438,12 +438,17 @@ def _run(cfg, plan: ap.AnalysisPlan, datasets_dir, repo_root, allow_eval_machine
         _log.warning("%s: macchine di valutazione ammesse in un esperimento %s: %s", fitmod.ALLOW_EVAL_FLAG,
                      cfg.kind, eval_info["eval_machines"])
     store = Store(cfg.store_root)
+    official = cfg.kind == "official"
+    if official:                      # C3: solo fit prodotti da run official (nota su D-70), prima di ogni scrittura
+        fitmod.foreign_fits_refusal("analyze", store, [t.fit_key for t in tasks])
     comps0, _ = _identity(store, cfg, plan, manifest, machines, segs, tasks)
     aid0 = ap.analysis_id(comps0)
     if store.analysis_complete(cfg.kind, cfg.name, aid0):
         raise AnalysisExists(_exists_message(store, cfg, aid0))
     run_id = new_run_id()
     with store.lock(run_id) as lock:
+        if official:                  # riletti sotto il lock, come l'identità
+            fitmod.foreign_fits_refusal("analyze", store, [t.fit_key for t in tasks])
         comps, metas = _identity(store, cfg, plan, manifest, machines, segs, tasks)  # sotto lock: id definitivo
         aid = ap.analysis_id(comps)
         if store.analysis_complete(cfg.kind, cfg.name, aid):

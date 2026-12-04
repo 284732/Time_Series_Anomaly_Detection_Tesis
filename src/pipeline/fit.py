@@ -187,6 +187,43 @@ def eval_note(eval_machines: Sequence[str]) -> str:
     return f"{ALLOW_EVAL_FLAG}: macchine eval {list(eval_machines)}"
 
 
+def foreign_fits(store: Store, keys: Sequence[str]) -> List[str]:
+    """Fit dello store che un run ``kind: official`` non può riusare (nota del 2026-12-02 su D-70; decisioni C2 e C3 del
+    passo 6, 2026-12-03): ``fits/<key>`` presente senza ``meta.json``, con ``meta.json`` illeggibile o con
+    ``created_by.kind`` diverso da ``official``, qualunque sia lo stato (``failed`` compresi). ``fits/<key>`` assente =
+    compito nuovo, ammesso. Sola lettura; una riga per fit trovato."""
+    out = []
+    for key in dict.fromkeys(keys):
+        d = store.fit_dir(key)
+        if not d.exists():
+            continue
+        path = d / "meta.json"
+        if not path.is_file():
+            out.append(f"{key}: cartella senza meta.json")
+            continue
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            out.append(f"{key}: meta.json illeggibile ({type(exc).__name__})")
+            continue
+        if not isinstance(meta, dict):
+            out.append(f"{key}: meta.json illeggibile (non è una mappa)")
+            continue
+        created = meta.get("created_by")
+        kind = created.get("kind") if isinstance(created, dict) else None
+        if kind != "official":
+            out.append(f"{key}: created_by.kind {kind!r}, status {meta.get('status')!r}")
+    return out
+
+
+def foreign_fits_refusal(stage: str, store: Store, keys: Sequence[str]) -> None:
+    """``OfficialRefused`` con l'elenco di ``foreign_fits``, se non vuoto."""
+    found = foreign_fits(store, keys)
+    if found:
+        raise frozen.OfficialRefused(f"{stage}: kind: official non riusa fit prodotti fuori dai run ufficiali (nota "
+                                     f"su D-70); fit trovati nello store {store.root}:\n  " + "\n  ".join(found))
+
+
 
 
 @dataclass(frozen=True)
@@ -406,6 +443,8 @@ def _run_fit(cfg: ExperimentConfig, datasets_dir: Union[str, Path], repo_root: U
     run_id = new_run_id()
     rows: List[Dict[str, Any]] = []
     with store.lock(run_id):
+        if cfg.kind == "official":     # sotto il lock, prima di begin_run: nessuna riga di registro se rifiutato
+            foreign_fits_refusal("fit", store, [t.fit_key for t in tasks])
         run = store.begin_run(kind=cfg.kind, experiment=cfg.name, stage="fit",
                               config_sha256=cfgmod.config_sha256(cfg), repo_root=repo_root, run_id=run_id,
                               note=eval_note(eval_machines) if allow_eval_machines else "")
