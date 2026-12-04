@@ -361,6 +361,35 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Collegamenti:** D-32, D-40.
 - **Serve entro:** F0 (registrazione); dichiarazione nei limiti della tesi.
 - **Documenti:** proposta §4.3, §11.
+- **Nota (2026-12-04, il testo sopra resta invariato): portata del limite rispetto allo scaler canonico.**
+  - **Fatto verificato su dati sintetici** (`tests/test_d26_affine_invariance.py`, `SMDScaler` invariato): se la
+    normalizzazione originale è, per ogni sensore non costante, affine crescente (x′ = a·x + b, a > 0, con a e b
+    dipendenti dagli estremi di train + test), lo scaler minmax su fit (D-40, D-65) dà
+    z = (x − min_fit x)/(max_fit x − min_fit x), indipendente da a e b, per ogni sensore con ampiezza su fit ≥ τ.
+    Scarto osservato tra due normalizzazioni diverse ≤ 1,2·10⁻⁷, entro la tolleranza float32 8·u·(1 + |z|)/w′
+    (u = 2⁻²⁴, w′ ampiezza su fit). Con ampiezza su fit in (0; τ) vale z = a·(x − min_fit x)/τ; con ampiezza nulla su
+    fit e valori variabili fuori da fit il denominatore è τ (con τ = 0 scala 1, z = a·(x − min_fit x)): in entrambi i
+    casi z dipende da a, cioè dagli estremi del test. I sensori costanti ovunque danno z = 0. Prove di difetto: una
+    trasformazione crescente non affine e una affine decrescente rompono l'invarianza.
+  - **Conteggio sulle 6 macchine dev** (`scripts/d26_dependent_sensors.py`, test `tests/test_d26_dependent_sensors.py`;
+    sola lettura di `train/` e `test/`, nessuna label, hash confrontati con il riferimento D-61; segmenti da
+    `segment_bounds`, `split3` canonico; uscite in `reports_local/d26_dependent/`), nell'ordine 1-1, 1-7, 2-6, 2-8,
+    3-11, 3-8:
+    - ampiezza su fit in (0; τ): 3, 0, 3, 5, 3, 1 (15; di cui 11 sotto 0,01 e 4 in [0,01; τ));
+    - ampiezza nulla su fit e variabile in almeno uno tra es, cal e test: 2, 0, 0, 3, 2, 1 (8; tutti costanti su
+      tutto il train e variabili nel test);
+    - costanti su fit, es, cal e test: 6, 4, 8, 4, 7, 7 (36);
+    - sensori dipendenti dagli estremi del test: **23 su 228 con τ = 0,02**; **8 su 228 con τ = 0** (`official_tau0`).
+    Stessi insiemi di sensori del conteggio da `reports_local/d40/per_sensor.csv`, che non copriva cal.
+  - **Formulazione corretta del limite:** il limite è correggibile a valle solo in parte. Lo scaler canonico annulla
+    la dipendenza dagli estremi del test per i sensori con ampiezza su fit ≥ τ, sotto l'ipotesi, coerente con i dati
+    ma non verificabile, che la normalizzazione originale sia affine crescente per sensore (tutti gli 889 sensori non
+    costanti hanno minimo 0 e massimo 1 sull'unione, D-26). La dipendenza resta (i) per i sensori con ampiezza su fit
+    in (0; τ) e per quelli costanti su fit ma variabili fuori da fit; (ii) nella classificazione stessa dei sensori
+    rispetto a τ e nella scelta di τ, entrambe espresse nelle unità del dato distribuito. Lo scaler `none` non
+    annulla nulla (D-40).
+  - **Approvazione:** utente, 2026-12-04.
+  - **Collegamenti:** D-32, D-40, D-42, D-43, D-65.
 
 ### D-34 · Metriche da implementare in F6 e trattamento di VUS-PR — APPROVATA · 2026-11-10
 - **Decisione:**
