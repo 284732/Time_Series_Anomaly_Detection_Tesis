@@ -2,7 +2,7 @@
 F10 passo 8b, requisito «solo aggiunte» (D-78, Conseguenze): sulle stesse analisi, il piano del report con
 ``rq2.delta_sensitivity`` e ``rq1a.metric_concordance`` produce le stesse uscite del piano con le due chiavi a ``null``,
 più le uscite nuove. Ingresso: l'ambiente sintetico del report (fixture di sessione ``report_stats``), letto in sola
-lettura; le statistiche si calcolano in memoria (``compute_outputs``, ``render_files``) e le uscite si scrivono
+lettura; le statistiche si calcolano in memoria (``compute_outputs``, ``render_files``) e i due report da copie scritte
 in ``tmp_path``.
 
 Differenze ammesse, tutte dovute alle unità nuove ``rq1a_concordance/<metrica>`` (portata di D-44 per unità):
@@ -10,7 +10,7 @@ Differenze ammesse, tutte dovute alle unità nuove ``rq1a_concordance/<metrica>`
   * registro delle esclusioni (tabella ``exclusions`` e ``filter.register``): le unità nuove nelle liste ``units``;
   * ``filter.units``: le voci delle unità nuove;
   * piano e identificativi che ne derivano (``plan``, ``stats_plan_sha256``, ``stats_id``, ``components``).
-Tutto il resto è identico byte per byte (tabelle) o per valore (``stats.json``). La parità con le
+Tutto il resto è identico byte per byte (tabelle) o per valore (``stats.json``, blocchi del report). La parità con le
 uscite precedenti all'aumento di ``STATS_CODE_VERSION`` (6 → 7) con le chiavi a null è stata verificata una volta
 contro la golden della versione 6 (riepilogo del passo 8b).
 
@@ -23,6 +23,8 @@ import json
 import pandas as pd
 import pytest
 
+from src.reporting import report as rp
+from src.reporting.source import load_source
 from src.stats import concordance as cc
 from src.stats import inputs as si
 from src.stats import plan as sp
@@ -33,6 +35,7 @@ pytestmark = pytest.mark.slow
 
 NEW_TABLES = {"rq2_delta_sensitivity"} | set(cc.TABLES)
 UNIT_TABLES = {"machine_table", "exclusions"}
+NEW_HEADINGS = (rp.DELTA_SENS_TITLE, rp.CONCORDANCE_TITLE)
 
 
 def _plans(env):
@@ -136,3 +139,36 @@ def test_confirmatory_decision_is_unchanged_by_the_sensitivity(outputs):
     assert list(prim["outcome"]) == list(comp["outcome"]) and set(prim["delta"]) == {0.05}
     assert set(sens.loc[sens["delta_role"] == "sensitivity", "inference"]) == {"exploratory"}
     assert sorted(set(sens["delta"])) == [0.02, 0.05, 0.10]
+
+
+def _comparable(blocks, doc):
+    """Blocchi del report senza le sezioni nuove, con gli identificativi del piano sostituiti."""
+    marks = {doc["stats_id"]: "<stats_id>", doc["stats_plan_sha256"][:12]: "<sha>"}
+    out, skip = [], None
+    for b in blocks:
+        if isinstance(b, rp.Heading):
+            if skip is not None and b.level <= skip:
+                skip = None
+            if b.text in NEW_HEADINGS:
+                skip = b.level
+        if skip is not None:
+            continue
+        r = repr(b)
+        for k, v in marks.items():
+            r = r.replace(k, v)
+        out.append(r)
+    return out
+
+
+def test_report_differs_only_by_the_new_sections(outputs):
+    built = {k: rp.build(load_source(outputs[k]["dir"]), "comma") for k in ("full", "null")}
+    heads = [b.text for b in built["full"].blocks if isinstance(b, rp.Heading)]
+    assert rp.DELTA_SENS_TITLE in heads and rp.CONCORDANCE_TITLE in heads
+    assert not any(b.text in NEW_HEADINGS for b in built["null"].blocks if isinstance(b, rp.Heading))
+    assert _comparable(built["full"].blocks, outputs["full"]["doc"]) == \
+        _comparable(built["null"].blocks, outputs["null"]["doc"])
+    from src.reporting import tables as tb
+    for name, t in built["null"].tables.items():
+        if name.endswith(("units", "exclusions")):
+            continue                                   # le unità nuove compaiono negli elenchi (vedi sopra)
+        assert tb.to_markdown(built["full"].tables[name], "comma") == tb.to_markdown(t, "comma"), name

@@ -29,8 +29,10 @@ from src.reporting import tables as tb
 from src.reporting.source import ReportInputError, StatsSource, load_source
 
 REPORT_FORMAT = 1
-REPORT_CODE_VERSION = 2          # 2: F10 passo 5 (D-43, nota su D-73): esclusi per descrittore non definito in RQ3,
-                                 # c0 per modello nel testo dei blocchi, valori nulli tolti dalle figure di RQ3
+REPORT_CODE_VERSION = 3          # 2: F10 passo 5 (D-43, nota su D-73): esclusi per descrittore non definito in RQ3,
+                                 # c0 per modello nel testo dei blocchi, valori nulli tolti dalle figure di RQ3;
+                                 # 3: F10 passo 8b (D-78): sezioni della sensibilità di δ e della concordanza tra
+                                 # metriche, solo se le tabelle sono pubblicate (solo aggiunte)
 REPORT_JSON = "report.json"
 SHA_PREFIX = 12
 NOT_REQUESTED = "Non richiesta dal piano statistico."
@@ -38,6 +40,8 @@ SENS_TITLE = "Analisi di sensibilità (P8) — esplorativa"
 RQ4_TITLE = "RQ4: soglie e scostamento cal → test"     # non «deriva»: l'indicatore non la misura (D-73 P10)
 NO_EXCLUDE_FIT = ("Nessun caso exclude_fit: la sensibilità coincide con l'analisi principale per costruzione.")
 DESC_SECTION = "Righe descrittive (senza esito)"
+DELTA_SENS_TITLE = "Sensibilità di δ (esplorativa)"                    # D-30, D-78
+CONCORDANCE_TITLE = "Concordanza tra metriche (esplorativa)"           # D-78
 VARIANT = ["model", "config_id", "window_time_agg", "sensor_agg", "normalizer"]
 
 __all__ = ["build", "render_files", "render_markdown", "render_latex", "write_report", "ReportError",
@@ -284,6 +288,38 @@ def _rq2(doc: _Doc, s: StatsSource, tables, block, lvl: int, prefix: str, figure
     if figures:
         for sp in fg._rq2_specs(s, prefix, tables):
             doc.blocks.append(FigureBlock(sp.name, sp.caption))
+    _delta_sensitivity(doc, tables, block, lvl + 1, prefix)
+
+
+def _bound_all(x, deltas) -> str:
+    """Estremo dell'IC con le cifre che lo distinguono da ogni ±δ della tabella (la forma più lunga)."""
+    return max((tb.fmt_bound(x, d, tb.DIGITS["value"]) for d in deltas), key=len)
+
+
+def _delta_sensitivity(doc: _Doc, tables, block, lvl: int, prefix: str) -> None:
+    """Sensibilità di δ (D-30, D-78): un esito per δ accanto a quello principale, stessi IC; solo se pubblicata."""
+    sens = tables.get("rq2_delta_sensitivity")
+    if sens is None:
+        return
+    info = block.get("delta_sensitivity") or {}
+    deltas = sorted(set(float(x) for x in sens["delta"]))
+    primary = block["delta"]
+    doc.h(lvl, DELTA_SENS_TITLE)
+    doc.p(f"Regola a quattro esiti applicata agli stessi IC di RQ2 (livello {tb.fmt_exact(block['ci_level'])}) con "
+          f"ciascun δ della tabella. La decisione confermativa resta quella con δ = {tb.fmt_exact(primary)} (riga "
+          f"«principale»); gli esiti con gli altri δ sono esplorativi (inferenza {info.get('inference', 'exploratory')}).")
+    cols = ["modello", "variante", "δ", "ruolo di δ", "Δ̂", "L", "U", "esito", "inferenza"]
+    t = tb.Table(f"{prefix}rq2_delta_sensitivity", "RQ2: esiti al variare di δ (stessi IC)", cols)
+    roles = {"primary": "principale", "sensitivity": "esplorativo"}
+    for _, r in sens.iterrows():
+        t.add_row([_txt(r["model"]), _txt(_variant(r)), _exact(r["delta"]),
+                   _txt(roles.get(r["delta_role"], r["delta_role"])), _num(r["theta_hat"]),
+                   tb.Cell(_bound_all(r["lower"], deltas), num=True),
+                   tb.Cell(_bound_all(r["upper"], deltas), num=True),
+                   tb.Cell(tb.OUTCOME_LABELS.get(r["outcome"], tb.MISSING)), _txt(r["inference"])])
+    doc.table(t, f"{prefix}rq2_delta_sensitivity", sens,
+              VARIANT + ["delta_role", "inference", "metric", "delta", "theta_hat", "lower", "upper", "ci_level",
+                         "outcome", "status", "reason"])
 
 
 def _terms_table(doc: _Doc, name: str, caption: str, pub_name: str, terms: pd.DataFrame) -> None:
@@ -367,6 +403,67 @@ def _rq1(doc: _Doc, s: StatsSource, tables, sec: str, block, lvl: int, prefix: s
             for sp in fg._tau_specs(prefix, {f"{pre}_tau": tables[f"{pre}_tau"]} if f"{pre}_tau" in tables else {}):
                 doc.blocks.append(FigureBlock(sp.name, sp.caption + " Codici delle configurazioni nella tabella "
                                               "della distribuzione di τ-b."))
+    if sec == "rq1a":
+        _concordance(doc, tables, block.get("metric_concordance"), lvl + 1, prefix)
+
+
+def _concordance(doc: _Doc, tables, info, lvl: int, prefix: str) -> None:
+    """Concordanza tra metriche (D-78): r_K e inversioni di segno tra coppie di metriche; solo se pubblicata."""
+    summ = tables.get("concordance_tau_summary")
+    if info is None or summ is None:
+        return
+    doc.h(lvl, CONCORDANCE_TITLE)
+    ref = info["reference"]
+    thr = info.get("threshold")
+    models = ", ".join(f"{m['model']} ({_variant(m)})" for m in info["models"])
+    doc.p(f"Configurazione c0: esperimento {info['experiment']}, scenario {info['fixed']['scenario']}, ts_agg "
+          f"{info['fixed']['ts_agg']}, pa falso" + (f", soglia {thr['policy']} al livello {tb.fmt_exact(thr['level'])} "
+                                                    "per le metriche con soglia" if thr else "") +
+          f"; modelli: {models}; riferimento delle inversioni: {ref['model']} ({_variant(ref)}). r_K = τ-b di Kendall "
+          "tra i ranking dei modelli con le due metriche, per macchina e sulle medie (calcolate sulle macchine della "
+          "coppia: quelle con tutti i modelli definiti per entrambe le metriche). Inversione: segni di Δ rispetto al "
+          f"riferimento strettamente opposti; Δ = 0 è un pareggio. Inferenza: {info['inference']}.")
+    means = tables.get("concordance_tau_means")
+    mean_of = {} if means is None else {(r["metric_a"], r["metric_b"]): r for _, r in means.iterrows()}
+    t = tb.Table(f"{prefix}concordance_tau_summary", "Concordanza tra metriche: r_K per macchina (distribuzione) e "
+                 "sulle medie", ["metrica A", "metrica B", "media", "mediana", "min", "q25", "q75", "n definite",
+                                 "n non definite", "r_K delle medie", "stato (medie)", "n macchine", "escluse"])
+    for _, r in summ.iterrows():
+        m = mean_of.get((r["metric_a"], r["metric_b"]))
+        t.add_row([_txt(r["metric_a"]), _txt(r["metric_b"]), _num(r["mean"], "tau"), _num(r["median"], "tau"),
+                   _num(r["min"], "tau"), _num(r["q25"], "tau"), _num(r["q75"], "tau"), _int(r["n_defined"]),
+                   _int(r["n_undefined"]), _num(None if m is None else m["tau_b"], "tau"),
+                   _txt(None if m is None else m["status"]), _int(r["n_machines"]), _int(r["n_machines_excluded"])])
+    doc.table(t, f"{prefix}concordance_tau_summary", summ)
+    inv = tables.get("concordance_inversions")
+    if inv is not None and not inv.empty:
+        t = tb.Table(f"{prefix}concordance_inversions", "Concordanza tra metriche: inversioni del segno di Δ rispetto "
+                     "al riferimento, per macchina", ["modello", "variante", "metrica A", "metrica B", "invertite",
+                                                      "mantenute", "pari", "n macchine", "quota invertite",
+                                                      "quota pari"])
+        for _, r in inv.iterrows():
+            t.add_row([_txt(r["model"]), _txt(_variant(r)), _txt(r["metric_a"]), _txt(r["metric_b"]),
+                       _int(r["n_inverted"]), _int(r["n_kept"]), _int(r["n_tie"]), _int(r["n_machines"]),
+                       _num(r["share_inverted"], "share"), _num(r["share_tie"], "share")])
+        doc.table(t, f"{prefix}concordance_inversions", inv)
+    mi = tables.get("concordance_mean_inversions")
+    if mi is not None and not mi.empty:
+        labels = {"inverted": "invertito", "kept": "mantenuto", "tie": "pari"}
+        t = tb.Table(f"{prefix}concordance_mean_inversions", "Concordanza tra metriche: segno del Δ medio rispetto al "
+                     "riferimento", ["modello", "variante", "metrica A", "metrica B", "Δ medio A", "Δ medio B",
+                                     "segno", "n macchine"])
+        for _, r in mi.iterrows():
+            t.add_row([_txt(r["model"]), _txt(_variant(r)), _txt(r["metric_a"]), _txt(r["metric_b"]),
+                       _num(r["mean_delta_a"]), _num(r["mean_delta_b"]), _txt(labels.get(r["sign"], r["sign"])),
+                       _int(r["n_machines"])])
+        doc.table(t, f"{prefix}concordance_mean_inversions", mi)
+    excl = [(p["metric_a"], p["metric_b"], e) for p in info.get("pairs", []) for e in p.get("excluded", [])]
+    if excl:
+        t = tb.Table(f"{prefix}concordance_excluded", "Concordanza tra metriche: macchine escluse per coppia",
+                     ["metrica A", "metrica B", "macchina", "celle mancanti"])
+        for a, b, e in excl:
+            t.add_row([_txt(a), _txt(b), _txt(e["machine"]), _txt(", ".join(e["missing"]))])
+        doc.table(t)
 
 
 def _rq3(doc: _Doc, s: StatsSource, tables, block, lvl: int, prefix: str, figures: bool, keys) -> None:
