@@ -1624,6 +1624,35 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         esperimenti: il test contro `selected.yaml` di questo passo la copre per tutti i modelli (livelli del piano di
         analisi e mappa c0); (L3) nella nota del passo e nella tesi τ indica `min_range` e il τ di Kendall
         (`tau_reference`, D-73 P11) ha un simbolo distinto;
+      - **Nota (2026-12-09): piano del passo 8 approvato dall'utente** (D-42 approvata, D-78 nuova; note del 2026-12-09
+        su D-25, D-30, D-36, D-73, D-75).
+        - **Decisioni:** livelli e blocchi in D-42 (scoring = griglia di D-41 × {`last`, `mean`}; `static_pct`
+          {98,0; 99,0; 99,5} con 98,0 canonica; soglie mobili {99,0; 99,5} × `n_past` {720; 1440}, k = 8; `scenarios`
+          [`primary`, `test_context`], `ts_aggs` [`last`, `mean`, `max`], oracolo, `pa` [`static_pct`, `oracle`]; η²
+          principale `without_machine`; RQ1a blocchi A e B × 4 metriche; RQ1b blocchi B1, B2, N × 2 metriche; RQ4 con 11
+          soglie). Altri parametri del piano statistico in D-78: `rq2.delta_sensitivity` [0,02; 0,10], concordanza tra
+          metriche (r_K e inversioni rispetto a `pca`, a c0), `n_boot` 10.000, seed 20261209, `rq3.alpha` 0,05,
+          descrittive, `stats.name` `official_stats`, E5 come limite dichiarato, simbolo r_K per il τ-b di Kendall.
+        - **Un solo piano di analisi** per `official` e `official_tau0`.
+        - **Sottopassi**, ciascuno con stop per la revisione e nessun commit senza richiesta:
+          - **8a** (solo documenti): D-42 chiusa, D-78, note sulle voci collegate, questa nota, `CLAUDE.md` §3.4;
+          - **8b** (strutturale, schema del piano statistico e uscite): `rq2.delta_sensitivity` e concordanza tra
+            metriche in `src/stats` e nel report; test scritti per primi; `STATS_CODE_VERSION` 6 → 7,
+            `REPORT_CODE_VERSION` 2 → 3, golden rigenerate; uscite esistenti invariate (test). Se il costo della
+            concordanza risulta sproporzionato: stop e proposta del ripiego (b) di D-78, con la stessa definizione;
+          - **8c**: generatore `src/tuning/official_plans.py` e `scripts/make_official_plans.py [--check]`, bozze di
+            `configs/analysis/official.yaml` e `configs/stats/official.yaml` derivate da `selected.yaml`,
+            `configs/analysis/tuning.yaml`, dalle config ufficiali e da costanti con ID di decisione (criterio L1 del
+            passo 7); test statici (`tests/test_f10_official_plans.py`), compresa la mappa c0 di tutti i modelli
+            (L2);
+          - **8d**: prova completa fit → analyze → stats → report su dati sintetici, `kind: official`, in `tmp_path`, con
+            piani prodotti dallo stesso generatore (struttura uguale; meno seed, serie brevi e `n_past` scalati,
+            dichiarati);
+          - **8e**: documenti di chiusura del passo.
+        - **Fatto verificato (blocco N):** lo scaler cambia i punteggi di `rolling_zscore` solo per i sensori con range
+          su fit < τ, attraverso il pavimento `eps` in unità scalate: effetto non nullo per costruzione ma limitato (D-42).
+        - **Non decisi qui** (restano punti aperti del passo 9): congelamento del codice (punto (a)), conferma che nessuna
+          prova `official` su dati reali serve prima del congelamento (punto (b)), test `real_data` per C15 (punto (c)).
     - **9 — congelamento** (0,5): tre commit, nell'ordine config → piano di analisi → piano statistico, con gli hash nel
       registro dei file congelati e nella sezione di `docs/decisioni.md`; `complete: true` all'ultimo commit; dopo il
       congelamento `configs/base.yaml` non si tocca più.
@@ -1639,6 +1668,8 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         - (b) con `complete: false` ogni stadio `official` rifiuta: il primo run `official` su dati reali avviene
           quindi solo dopo il congelamento (ultimo commit del passo 9). Da confermare che nessuna prova `official` su
           dati reali serve prima: la prova completa del passo 8 resta su dati sintetici in `tmp_path`.
+        - (c) (aggiunto il 2026-12-09, dal passo 8) un test `real_data` che chiama `thresholds.check_history` sulle 22
+          macchine di valutazione con il solo numero di righe (nessuna label), per verificare C15 prima del congelamento?
   - **Scostamento approvato (2026-12-02, passo 2; note su D-72 e D-73):** `ANALYSIS_CODE_VERSION` 2 → 3 e
     `STATS_CODE_VERSION` 4 → 5 al passo 2 (VUS-PR), 3 → 4 al passo 3 e 5 → 6 al passo 5, ciascuno con le sue golden
     rigenerate nello stesso passo; il passo 4 è assorbito nei passi 2 e 3. Motivo: la suite resta verde alla fine di

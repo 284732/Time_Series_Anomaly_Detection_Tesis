@@ -25,7 +25,9 @@ su dati già osservati con altri protocolli» (D-45).
 - RQ4 operativa: peso della politica di soglia e della deriva rispetto alla scelta del modello.
 
 Unità di analisi = la macchina (seed mediati prima del confronto). Metrica primaria: AP normalizzata
-per prevalenza (AP − p)/(1 − p); secondarie ROC-AUC e VUS-PR. F1 solo per RQ4. Non scrivere conclusioni
+per prevalenza (AP − p)/(1 − p); secondarie ROC-AUC e VUS-PR. F1 mai in RQ2: è la metrica operativa di RQ4,
+la risposta dei blocchi con soglia di RQ1a e RQ1b e, alla soglia statica canonica, una delle metriche della
+concordanza di RQ1a (D-25, D-42, D-78). Non scrivere conclusioni
 del tipo "il deep learning non vince": il codice e i testi devono permettere solo affermazioni con δ e IC.
 
 Questi obiettivi sono il criterio ultimo per ogni scelta tecnica: una soluzione è buona se rende le
@@ -144,8 +146,14 @@ sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F10 (con
 
 F10 è in corso: piano approvato il 2026-12-02 (nota nella sezione F10 di `piano_operativo.md`, passi 0–9). Due
 esperimenti ufficiali, `official` (τ = 0,02, primario) e `official_tau0` (livello τ = 0 di RQ1b), seed
-[42, 43, 44, 45, 46]; registro dei file congelati `configs/frozen/registry.yaml` (nota del 2026-12-02 su D-09). La
-scadenza del 2026-12-10 non è più vincolante (nota su D-54).
+[42, 43, 44, 45, 46]; registro dei file congelati `configs/frozen/registry.yaml` (nota del 2026-12-02 su D-09). Le config
+ufficiali scrivono nello store `store_official/` (`paths.store_root`, escluso da git; nota del 2026-12-04 su D-09), non in
+`store/`. La scadenza del 2026-12-10 non è più vincolante (nota su D-54); l'opzione 1 di D-75 passa agli sviluppi futuri
+(nota del 2026-12-09 su D-75).
+
+**Passo 8 di F10** (piano approvato il 2026-12-09, nota nella sezione F10 di `piano_operativo.md`): livelli e blocchi in
+D-42, altri parametri del piano statistico in D-78; un solo piano di analisi per i due esperimenti. Nei testi nuovi τ
+indica `min_range` e il τ-b di Kendall si scrive r_K (D-78).
 
 **`kind: official` (passo 6 di F10, chiuso il 2026-12-04; note del 2026-12-04 su D-08, D-09, D-69, D-70, D-72, D-73).**
 `fit`, `analyze` e `stats` lo accettano **solo** con il registro dei file congelati `complete: true` e verificato
@@ -163,11 +171,10 @@ scadenza del 2026-12-10 non è più vincolante (nota su D-54).
 Le config ufficiali stanno in `configs/experiments/official/` (C1); `stats.name` del piano ufficiale non può essere
 `official`. Gli stadi esplorativi non leggono mai il registro.
 
-**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-02):**
-- **approvate:** D-01…D-26, D-30, D-32, D-33, D-34, D-36…D-41, D-43, D-44, D-45, D-46, D-50…D-77;
-- **aperte** (sezione D del registro): D-42, solo per livelli delle soglie e `n_past`, griglia di scoring, blocchi,
-  η² principale e livelli di c0 in RQ1a (parte decisa nella nota del 2026-12-02: scaler a 2 livelli, c0 di RQ1b =
-  configurazione selezionata, ruoli dei modelli); serve entro F10;
+**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-09):**
+- **approvate:** D-01…D-26, D-30, D-32…D-34, D-36…D-46, D-50…D-78 (D-42 e D-78 il 2026-12-09);
+- **aperte:** nessuna (restano i punti aperti (a)–(c) del passo 9 di F10 in `piano_operativo.md`, che non sono voci
+  del registro);
 - D-31 è sostituita da D-32.
 
 ## 4. Protezione di dataset, risultati e configurazioni storiche

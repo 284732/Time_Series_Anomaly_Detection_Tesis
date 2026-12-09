@@ -659,6 +659,11 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     - η²_without_machine non definita se ogni macchina è costante;
     - R `zero_denominator` se i valori sono identici tra i livelli del modello in ogni cella; R `single_model` se il
       blocco ha un solo modello.
+- **Nota di rimando (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente):** la metrica, che non è un
+  fattore delle somme dei quadrati, si tratta «con τ di Kendall e inversioni di segno» (premessa sopra), ma il codice di
+  F7 confronta solo configurazioni a metrica fissa (`src/stats/ranking.py`). La concordanza tra metriche (r_K tra i
+  ranking dei modelli per coppie di metriche e inversioni di segno rispetto a `pca`, a c0, esplorativa) è definita in
+  D-78 e si implementa al passo 8b di F10. Livelli e blocchi: D-42 (approvata il 2026-12-09).
 
 ### D-36 · Metodo degli intervalli di confidenza e famiglia confermativa — APPROVATA · 2026-11-16
 - **Testo della voce APERTA (storico, invariato):**
@@ -800,6 +805,8 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     vicino a 0. Le stime dev sono imprecise.
   - **Limite di precisione dichiarato prima dei run ufficiali.** δ (D-30), α, m e il metodo (D-76) restano
     invariati; nessuna probabilità degli esiti di RQ2.
+- **Nota di rimando (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente):** B = `n_boot` = 10.000 e seed
+  del bootstrap di RQ2 = 20261209, fissati in D-78 prima dei run ufficiali; α e famiglia invariati.
 
 ### D-45 · Secondo dataset — APPROVATA · 2026-11-16
 - **Testo della voce APERTA (storico, invariato):**
@@ -1100,6 +1107,11 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   di revisione del 2026-12-02 su D-54), ma resta la condizione dell'opzione 1: se F11 non è chiusa entro il
   2026-12-10, l'opzione 1 va tra gli sviluppi futuri, senza riaprire questa decisione. È il caso atteso con il piano
   F10 del 2026-12-02.
+- **Nota (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente): opzione 1 agli sviluppi futuri.** F11 non
+  può chiudersi entro il 2026-12-10: il 2026-12-09 F10 è ancora al passo 8 (piani non congelati, nessun run
+  ufficiale), e i run dei due esperimenti richiedono da soli circa 26–28 h di calcolo più circa 3,7 h di `analyze`.
+  Per la condizione della decisione l'opzione 1 (modello recente) passa agli **sviluppi futuri**, senza riaprire la
+  decisione; resta l'opzione 0 (nessun modello recente, limite dichiarato nella tesi, D-71).
 
 ### D-38 · `train_step` — APPROVATA · 2026-11-24
 - **Testo della voce APERTA (storico, invariato):**
@@ -1309,6 +1321,11 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 - **Approvazione:** utente, 2026-11-26.
 - **Collegamenti:** D-36, D-45, D-52, D-71, D-73, D-76.
 - **Documenti:** piano F9 (nota del 2026-11-26), F10.
+- **Nota di rimando (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente):** la «Sensibilità prevista» si
+  congela con la chiave nuova `rq2.delta_sensitivity` = [0,02; 0,10] del piano statistico: regola a quattro esiti
+  sugli stessi IC di RQ2, esiti `exploratory`; la decisione confermativa resta con δ = 0,05. Fatto verificato prima
+  della decisione: lo schema del piano aveva solo `rq2.delta` e il codice non calcolava la sensibilità. Definizione e
+  regole del validatore in D-78; implementazione al passo 8b di F10.
 
 ### D-37 · PCA di riferimento per RQ2 — APPROVATA · 2026-11-26
 - **Testo della voce APERTA (storico, invariato):**
@@ -2064,6 +2081,238 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   righe `free` e `thr`) ha allora `value` NaN con `nan_reason` `nonfinite_residual_test` (o `_cal`, `_test_ctx_head`;
   `metric_rows`, `:372-430`). Quindi `keep` su `nonfinite_test` non conserva valori del fit nelle combinazioni toccate:
   decide la regola `nan_rows.nonfinite_residual_test`.
+
+### D-42 · Livelli dei fattori per RQ1a e RQ1b — APPROVATA · 2026-12-09
+- **Testo della voce APERTA (storico, invariato):**
+  - **Serve entro:** F10.
+  - **Nota (2026-11-10, la voce resta APERTA):**
+    - **Raccomandazione per i livelli di `n_past` di `roll_robust_z`:** escludere 2.880 dai livelli ufficiali oppure
+      limitarlo agli esperimenti esplorativi (circa 8 superamenti per un percentile al 99,5% su 1.659 punti autocorrelati).
+    - Già fissato da D-32: fattore "contesto all'inizio del test: sì/no". Vincolo da D-24: soglie mobili solo con `last`.
+  - **Nota (2026-11-12, F6, la voce resta APERTA):** in F6 i livelli dei fattori sono dati del piano di analisi
+    (`configs/analysis/<nome>.yaml`, D-72 C8): nessun valore predefinito nel codice; le combinazioni presenti in tabella
+    (scoring, soglie, `n_past`, PA) sono quelle elencate nel piano. I piani usati in F6 sono solo sintetici, nei test.
+  - **Nota (2026-11-16, F7, la voce resta APERTA):** i blocchi della decomposizione (D-25), i livelli letti da RQ1a /
+    RQ1b, la configurazione canonica di riferimento per τ e la versione principale di η² sono dati del piano statistico
+    (D-73 P5), senza default.
+  - **Nota (2026-11-26, F9, la voce resta APERTA):** la voce si deciderà dopo aver visto le prestazioni per modello sulle
+    6 macchine dev nel report di selezione di F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare
+    nella tesi.
+  - **Nota (2026-11-30, F9 passo 6, la voce resta APERTA):** i piani `configs/analysis/timing_no_rolling.yaml` e
+    `timing_with_rolling.yaml` hanno livelli provvisori **solo per misurare la durata di `analyze`** (soglie mobili con
+    livelli {99,0, 99,5} × `n_past` {720, 1440}, 2.880 escluso come da nota del 2026-11-10; PA solo su statica e
+    oracolo): non anticipano questa voce. Dettagli nella sezione F9 di `piano_operativo.md` (passo 6).
+  - **Nota (2026-12-01, F9 passo 6: Fatto; la voce resta APERTA):** durata di `analyze` misurata su `f9_timing_v1`
+    (fit di V1 di F8), commit `a3834c1`, registro righe 70–73. Analisi **solo tempi, mai risultati**: `77fbddd5adfb`
+    (`timing_no_rolling`, run `20261130T145011-6417bdbc`, 336,7 s) e `91591915c040` (`timing_with_rolling`, run
+    `20261130T145603-3517616c`, 1039,1 s); soglie mobili = differenza, 702,5 s. Thread non registrati dallo stadio di
+    analisi (limite; correzione da proporre prima di F10).
+    - **Estrapolazione a un esperimento di F11** (stimatore a rapporto fit × punti di cal + test, rapporto 5,147: 22
+      macchine di valutazione, lunghezze lette come solo conteggio di righe senza label; 29 fit per macchina = 9 modelli
+      con 5 seed per i 5 con seed, D-09, D-69): T = 0,48 h statica + 1,00 h soglie mobili = **1,49 h** (0,97 h senza i
+      due AE non addestrati). Con 1 + livelli di scaler di RQ1b (numero aperto qui): 1,49 h, 2,97 h, 4,46 h per 1, 2, 3
+      esperimenti. Coefficienti per il passo 8 e ipotesi nella nota «Fatto» del passo 6 di `piano_operativo.md`.
+    - **Per questa voce:** il costo delle soglie mobili è circa 2/3 di T con 8 coppie mobili; ogni coppia in meno nel
+      piano ufficiale riduce T in proporzione (ipotesi di costo lineare nelle coppie). Nessun livello si sceglie qui.
+    - **Deviazione dichiarata (decisione dell'utente, opzione C):** nessuna ottimizzazione di `analyze`, benché la regola
+      del 2026-11-30 (T > 1 h → stadio 2) lo prevedesse. Motivo: regola di sola ingegneria, senza effetto sui
+      risultati; T vicino alla soglia (0,97 h senza AE non addestrati, dentro la banda di ripetizione); analisi non
+      sorvegliate (1,5–4,5 h) contro circa 14 h di fit per esperimento; rischio di modificare `analyze` prima del
+      congelamento di F10 (scadenza 2026-12-10). Il golden nuovo resta da scrivere solo se in futuro si ottimizza.
+  - **Nota (2026-12-01, F9 passo 8: costi per numero di livelli di scaler; la voce resta APERTA):** nessun livello si
+    sceglie qui. Ogni livello di scaler di RQ1b è un esperimento intero (lo scaler entra nel `fit_key`), eseguito in
+    serie dopo l'ufficiale. Per esperimento: fit 9,26 h (principale) / 11,57 h (× 1,25), `analyze` 0,48–1,49 h per
+    0–8 coppie di soglie mobili, disco 6,90 GB. Totali con fit × 1,25 e k = 8:
+
+    | livelli di scaler oltre all'ufficiale | esperimenti | ore | ore con il 10% sul fit | disco dei fit |
+    |---|---|---|---|---|
+    | 0 | 1 | 13,1 | 14,2 | 6,9 GB |
+    | 1 | 2 | 26,1 | 28,4 | 13,8 GB |
+    | 2 | 3 | 39,2 | 42,7 | 20,7 GB |
+
+    Calendario e ipotesi nella nota «Fatto» del passo 8 di `piano_operativo.md` (con inizio dal 2026-12-03 al
+    2026-12-06 e PC acceso giorno e notte, tutti e tre i casi finiscono prima del 2026-12-10).
+  - **Nota (2026-12-02, F10: parte decisa dall'utente; la voce resta APERTA per il resto):**
+    - **Scaler di RQ1b: 2 livelli, quindi 2 esperimenti in tutto,** entrambi `kind: official`:
+      - canonico, minmax su fit con τ = `min_range` = 0,02 (D-40, D-65): esperimento primario (`official`);
+      - τ = 0 (valore storico di `min_range`; stesso split `split3`, stesso scaler minmax su fit, nessun clip): esperimento
+        `official_tau0`, che differisce dal primario **solo** per `preprocessing.min_range` (controllo di D-73 P6 (ii)).
+      - Non è lo «scaler storico» della pipeline congelata (`legacy2`, fit sull'80%): cambia solo τ.
+      - Lo scaler entra nel `fit_key`: `official_tau0` rifà tutti i fit. Costo (nota del 2026-12-01 sopra): 2
+        esperimenti, circa 26,1 h con k = 8 coppie mobili (28,4 h con il 10% di margine sul fit), circa 13,8 GB di fit.
+    - **c0 dei blocchi di RQ1b: opzione B**, la configurazione selezionata come mappa {modello: terna di scoring} di
+      `configs/tuning/selected.yaml`, ai livelli di c0 degli altri fattori del blocco. Nel blocco `free` / `ap_norm` con
+      preproc = esperimento primario, Δ(c0) coincide con il Δ di RQ2. Revisione di D-73 (P11 e nota del passo 1-bis):
+      nota del 2026-12-02 su D-73. La decomposizione η² non dipende da c0.
+    - **Ruoli dei modelli nel piano statistico:**
+      - `pca_pointwise`: baseline descrittiva (`descriptive_baselines`, riga di `rq2.baselines`; D-37, nota del
+        2026-12-02);
+      - AE non addestrati (`conv_autoencoder_untrained`, `lstm_autoencoder_untrained`): baseline descrittive (D-69);
+      - `rolling_zscore` e `input_norm`: modelli confrontati nei blocchi di RQ1a e in RQ4, e in RQ1b dove lo schema lo
+        permette (`input_norm` nei blocchi con la griglia di scoring; `rolling_zscore` solo in blocchi `native`, D-25).
+    - **Correzione di costo:** le soglie mobili costano circa **0,125 h per coppia e per esperimento** (1,00 h / 8 coppie,
+      nota del 2026-12-01 sopra, ipotesi di costo lineare nelle coppie).
+    - **Da dichiarare (nella tesi):** τ = 0,02 è stato fissato come canonico (D-40) dopo una misura in sola lettura dei
+      range sulle 6 macchine dev (nessuna metrica) e l'effetto di τ (passaggio V2 → V1) è stato misurato in F8 sulle dev:
+      il livello τ = 0 di RQ1b è un fattore la cui scelta canonica è stata informata dalle macchine di sviluppo.
+    - **Restano da decidere** (proposta a parte, passo 8 del piano F10): livelli delle soglie statiche e mobili e
+      `n_past`; griglia di scoring del piano di analisi; blocchi di RQ1a, RQ1b e RQ4; versione principale di η²; livelli
+      di c0 dei fattori di misura in RQ1a.
+- **Decisione** (piano del passo 8 di F10, approvato dall'utente il 2026-12-09; le parti già decise il 2026-12-02, cioè
+  scaler a 2 livelli, c0 di RQ1b con l'opzione B e ruoli dei modelli, restano come nella nota sopra):
+  - **(a) Scoring (piano di analisi):** le 7 coppie (`sensor_agg`, `normalizer`) della griglia di D-41 × `window_time_aggs`
+    {`last`, `mean`}, lette da `configs/analysis/tuning.yaml`: 14 terne per i modelli con la griglia completa, 7 per il
+    modello di previsione (solo `last`, D-74), la sola terna none/native/none per i modelli `native` (D-33). Contiene
+    tutte le terne selezionate in F9 (`configs/tuning/selected.yaml`), da verificare con un test al passo 8.
+  - **(b) Soglie statiche:** `static_pct` {98,0; 99,0; 99,5}. **Soglia statica canonica = 98,0** (soglia storica, D-50):
+    livello di c0 in RQ1a, RQ1b e RQ4.
+  - **(c) Soglie mobili:** `roll_quantile` e `roll_robust_z`, ciascuna con livelli {99,0; 99,5} × `n_past` {720; 1440}:
+    k = 8 coppie mobili. `n_past` = 2880 escluso (nota del 2026-11-10). Costo stimato circa 0,125 h per coppia e per
+    esperimento, circa 1,0 h per esperimento (nota del 2026-12-02 sopra).
+  - **(d) Resto del piano di analisi:** `scenarios` [`primary`, `test_context`] (D-20, D-32, D-60); `ts_aggs`
+    [`last`, `mean`, `max`]; `oracle: true`; `pa` [`static_pct`, `oracle`] (RQ1b e RQ4 hanno `pa` falso per definizione,
+    D-73); nessun `legacy_export`. **Un solo piano di analisi** per `official` e `official_tau0` (il registro dei file
+    congelati lo ammette, `src/utils/frozen.py`).
+  - **(e) η² principale: `without_machine`** in RQ1a, RQ1b e RQ4. Motivo: la variabilità tra macchine domina SS_tot e
+    schiaccerebbe le quote dei fattori, mentre la domanda riguarda i fattori tra loro. La versione `total` resta nelle
+    uscite (D-25).
+  - **(f) Blocchi.** Le regole di appartenenza vengono dagli attributi delle classi (`native_only`, `residual_aggs`,
+    `allowed_ts_aggs`), mai dai nomi; nei blocchi con più modelli `delta_reference` = `pca` (D-37). Modelli confrontati:
+    `pca`, `conv_autoencoder`, `lstm_autoencoder`, `lstm_forecaster`, `rolling_zscore`, `input_norm`; `pca_pointwise` e gli
+    AE non addestrati restano baseline descrittive (nota del 2026-12-02 sopra). Ogni modello con la sua terna
+    selezionata in F9, salvo dove lo scoring è un fattore.
+    - **RQ1a** (fattori di misura; c0 = `ts_agg` `last`, scenario `primary`, soglia statica 98,0, `pa` falso):
+      - blocco A: {`pca`, `conv_autoencoder`, `lstm_autoencoder`, `rolling_zscore`, `input_norm`} × `ts_agg` {`last`,
+        `mean`, `max`} × scenario {`primary`, `test_context`};
+      - blocco B: i modelli di A più `lstm_forecaster`, con `ts_agg` [`last`] × scenario (D-74: un blocco che mescola AE e
+        previsione non stima l'effetto di `ts_agg`);
+      - metriche: `ap_norm`, `roc_auc`, `vus_pr` (tabella `free`) e `f1` (tabella `thr`, soglia {statica 98,0, oracolo}
+        × `pa` {falso, vero}); 8 blocchi in tutto.
+    - **RQ1b** (fattori di design, `ts_agg` `last`, scenario `primary`; c0 = mappa delle terne di `selected.yaml`, soglia
+      statica 98,0, preproc `official`):
+      - blocco B1: {`pca`, `conv_autoencoder`, `lstm_autoencoder`, `input_norm`} × 14 terne × preproc {`official`,
+        `official_tau0`};
+      - blocco B2: i modelli di B1 più `lstm_forecaster`, × le 7 terne con `window_time_agg` `last` × preproc;
+      - blocco N: `rolling_zscore` da solo × preproc (nessun fattore scoring, D-25); un solo modello, quindi
+        `tau_reference` e `delta_reference` null;
+      - metriche: `ap_norm` (`free`) e `f1` (`thr`, soglia con i 3 livelli statici e le 8 coppie mobili); 6 blocchi in
+        tutto.
+    - **RQ4:** i 6 modelli confrontati con la terna selezionata; soglie: i 3 livelli statici e le 8 coppie mobili;
+      `metrics` [`f1`] (D-07); `descriptive_metrics` [`fpr`, `precision`, `recall`, `false_alarms_per_1440`,
+      `event_recall`, `detection_delay`]; `offset_indicator: true`.
+  - **(g) Livelli di c0 dei fattori di misura in RQ1a:** quelli fissati per RQ2 nel codice (`FIXED` di
+    `src/stats/plan.py`: scenario `primary`, `ts_agg` `last`) più la soglia statica canonica 98,0 e `pa` falso.
+  - I parametri del piano statistico che non sono livelli né blocchi (δ e sensibilità, B, seed, α di RQ3, descrittive,
+    concordanza tra metriche, nome del piano) stanno in D-78.
+- **Fatto verificato nel codice (blocco N):** lo scaler cambia i punteggi di `rolling_zscore` solo in parte. Il modello
+  calcola per sensore z' = s_j·|x_t − μ| / max(s_j·sd, eps) sui dati scalati, con s_j la scala del sensore e `eps` = 0,1
+  in unità scalate (`src/models/traditional/rolling_zscore.py:52-58`; `eps` selezionato in F9). Senza il pavimento `eps`
+  la scala si semplificherebbe; con il pavimento no. Tra τ = 0,02 e τ = 0 la scala cambia solo per i sensori con range
+  su fit < τ (range nullo: scala 1 con τ = 0, 1/float32(τ) con τ = 0,02; range in (0, τ): 1/range contro 1/float32(τ);
+  `src/preprocessing/scaler.py:68-72`). Per gli altri sensori i dati scalati sono identici. L'effetto del livello di
+  preproc su `rolling_zscore` è quindi **non nullo per costruzione ma limitato** a quei sensori, alle finestre in cui il
+  pavimento `eps` è attivo con almeno una delle due scale e, attraverso la media dei `top_k` = 10, ai casi in cui cambia
+  la selezione dei sensori; più gli arrotondamenti float32. Il blocco N resta, con questa dichiarazione (D-40 indicava
+  già `rolling_zscore` tra i modelli toccati dal pavimento).
+- **Da dichiarare (nella tesi):**
+  - i livelli sono stati scelti dopo aver visto le prestazioni per modello sulle 6 macchine dev in F8 e F9 (nota del
+    2026-11-26 sopra), senza tarare nulla sulle macchine di valutazione;
+  - i livelli di `n_past` {720; 1440} e i livelli mobili {99,0; 99,5} erano già stati fissati il 2026-11-30 nei piani
+    di timing (`configs/analysis/timing_*.yaml`, nota del 2026-11-30 sopra), solo per misurare i tempi;
+  - delle 22 macchine di valutazione è stata vista **solo la lunghezza delle serie** (conteggio delle righe, nessuna
+    label né metrica): stima dei costi del passo 8 di F9 (nota del 2026-12-01 sopra) e `docs/smd_lunghezze.md`
+    (commit `2292e65`). Con il train più corto (23.687 righe) cal ha circa 4.700 punti, più di `n_past` = 1440 (calcolo
+    di controllo; il controllo bloccante resta C15 in `analyze`);
+  - la soglia canonica 98,0 è quella storica (D-50), usata anche in F8 sulle dev;
+  - l'effetto limitato di τ su `rolling_zscore` (fatto sopra);
+  - con τ = 0 sono attesi più casi di D-44 in `official_tau0`; le esclusioni di un blocco di RQ1b valgono per entrambi
+    gli esperimenti (bilanciamento, D-25).
+- **Costo stimato di `analyze`** (stima, da verificare in F11): circa 0,48 h di parte statica e 1,0 h di soglie mobili
+  (misura del passo 6 di F9 su un piano della stessa forma) più circa 0,35 h di VUS-PR (circa 44.000 chiamate per
+  esperimento × 28,8 ms, nota su D-34): circa 1,9 h per esperimento, circa 3,7 h per i due.
+- **Motivazione:** il piano di analisi calcola tutti i livelli che i piani leggono, con la forma il cui costo è già
+  misurato; la griglia di scoring è quella del tuning (nessun livello nuovo); i blocchi separano i modelli secondo i
+  vincoli del codice (D-25, D-74) senza perdere il modello di previsione; c0 è la configurazione selezionata.
+- **Approvazione:** utente, 2026-12-09, su raccomandazione di Claude Project (piano del passo 8 di F10; livelli e
+  blocchi (a)–(g) approvati come proposti; precisazioni dell'utente su `n_past`, macchine di valutazione e blocco N).
+- **Collegamenti:** D-07, D-20, D-24, D-25, D-30, D-32, D-33, D-37, D-40, D-41, D-44, D-50, D-60, D-69, D-73, D-74, D-78.
+- **Documenti:** piano F10 (passo 8, nota del 2026-12-09); `CLAUDE.md` §3.4. Piani ufficiali generati al passo 8 (8c).
+
+### D-78 · Parametri residui del piano statistico ufficiale — APPROVATA · 2026-12-09
+- **Problema:** il piano statistico ufficiale (`configs/stats/official.yaml`, D-73 P5) richiede parametri che nessuna
+  voce fissava: sensibilità di δ (prevista da D-30 ma senza chiave nello schema), concordanza tra metriche (D-25 e D-12:
+  la metrica è un fattore di misura di RQ1a, ma `src/stats/ranking.py` confronta solo configurazioni a metrica fissa),
+  seed e numero di repliche del bootstrap, α di RQ3, descrittive, nome del piano. Livelli e blocchi sono in D-42.
+- **Decisione:**
+  - **Sensibilità di δ (D-30), opzione (a):** chiave nuova del piano statistico `rq2.delta_sensitivity` = [0,02; 0,10].
+    - Si applica la regola a quattro esiti (nota del 2026-11-17 su D-36) con ogni δ della lista agli **stessi IC** di
+      RQ2 (livello 1 − α/m, stesso bootstrap): nessuna replica nuova.
+    - Esiti etichettati `exploratory`, riportati accanto a quelli con δ = 0,05 insieme agli IC; la decisione
+      confermativa resta con δ = 0,05.
+    - Regole del validatore: ogni valore > 0, diverso da `rq2.delta`, nessun duplicato; lista ordinata nella forma
+      canonica. La forma esatta delle uscite si fissa al passo 8b di F10.
+  - **Concordanza tra metriche (fattore «metrica» di RQ1a), opzione (a):** calcolo nello stadio di statistica, con
+    questa definizione completa:
+    - **configurazione c0:** esperimento primario (`official`), scenario `primary`, `ts_agg` `last`; ogni modello alla
+      sua terna di scoring selezionata in F9 (la stessa di RQ2 e dei blocchi di RQ1a); `pa` falso; per `f1` (tabella
+      `thr`) la soglia statica canonica 98,0 di D-42, le altre tre metriche (tabella `free`) non hanno soglia;
+    - **modelli:** i 6 confrontati di D-42 (`pca`, `conv_autoencoder`, `lstm_autoencoder`, `lstm_forecaster`,
+      `rolling_zscore`, `input_norm`); baseline descrittive e baseline random escluse (D-73 P7);
+    - **metriche e coppie:** `ap_norm`, `roc_auc`, `vus_pr` (D-07) e `f1` (D-25 la include tra le metriche di RQ1a; è
+      la metrica più usata in letteratura): tutte le 6 coppie, cioè (`ap_norm`, `roc_auc`), (`ap_norm`, `vus_pr`),
+      (`ap_norm`, `f1`), (`roc_auc`, `vus_pr`), (`roc_auc`, `f1`), (`vus_pr`, `f1`). `ap` è esclusa: per una macchina
+      fissata `ap_norm` = (AP − p)/(1 − p) è una trasformazione crescente di AP, quindi i ranking per macchina
+      coincidono;
+    - **unità e filtri:** valori per macchina mediati sui seed dopo i filtri di D-44, come nel resto di `stats`; per ogni
+      coppia di metriche entrano le macchine con tutti i 6 modelli definiti per entrambe le metriche; le macchine
+      escluse si contano e si elencano in `stats.json`;
+    - **statistica r_K:** τ-b di Kendall (`scipy.stats.kendalltau`, `variant="b"`, pari merito trattati) tra il ranking
+      dei 6 modelli con la metrica A e quello con la metrica B; per macchina, con la distribuzione completa sulle
+      macchine e i riassunti (media, mediana, minimo, quartili, numero di macchine definite e non definite); più r_K
+      tra i ranking delle medie sulle macchine, dove per ogni coppia le medie si calcolano sullo stesso insieme di
+      macchine della coppia (quelle con tutti i 6 modelli definiti per entrambe le metriche). Un ranking tutto in pari merito dà lo stato `undefined_all_tied`, mai
+      scartato (come D-73 P11);
+    - **inversione di segno rispetto a `pca`:** per macchina e per ogni modello m ≠ `pca`, Δ_A = A(m) − A(`pca`) e
+      Δ_B = B(m) − B(`pca`); inversione se segno(Δ_A)·segno(Δ_B) < 0 (segni strettamente opposti); Δ = 0 esatto in una
+      delle due metriche = pareggio, contato a parte. Il confronto è tra segni, quindi non dipende dalle scale diverse
+      delle metriche. Uscite: per (modello, coppia) conteggi e quote di macchine; inversione del segno del Δ medio sulle
+      macchine;
+    - **inferenza:** tutto `exploratory`, nessun IC né p-value, fuori dal conteggio della molteplicità; `model_role`
+      `reference` per `pca`, `compared` per gli altri (D-73 P13).
+    - **Ripiego:** se al passo 8b il costo dell'implementazione risulta sproporzionato, ci si ferma e si propone
+      l'opzione (b) (script in sola lettura sulle uscite congelate) con la stessa definizione.
+  - **RQ2:** `n_boot` = **10.000** (minimo di D-36; stesso valore della simulazione della precisione attesa, passo 7 di
+    F9); `seed` del bootstrap = **20261209** (fissato prima di ogni risultato, senza legame con i seed dei modelli);
+    metodo `stratified_bootstrap_t` (D-76); α = 0,05 e famiglia m = 3 (nota del 2026-11-26 su D-36); δ = 0,05 (D-30);
+    `sign_flip: true` (supporto, D-36); `random_baseline: true`; `min_machines_per_group` = 5 (D-76); `baselines` =
+    `pca_pointwise`, `conv_autoencoder_untrained`, `lstm_autoencoder_untrained`, ciascuno con la sua terna di
+    `selected.yaml` (nota del 2026-12-02 su D-42).
+  - **RQ3:** `alpha` = **0,05** (IC al 95%, il livello della simulazione che ha scelto Fisher–Bonett–Wright, nota del
+    passo 9 su D-73); nessuna correzione (esplorativo); i 4 descrittori di D-43; `statistic: within_group`;
+    `ci: fisher_bonett_wright`; `min_machines_per_group` = 5.
+  - **Descrittive (`descriptive`):** `ap_norm`, `roc_auc`, `vus_pr`, `ap` (tabella `free`, scenario `primary`, `ts_agg`
+    `last`); `f1`, `event_recall`, `detection_delay` (tabella `thr`, stesse condizioni, soglia statica canonica 98,0 di
+    D-42).
+  - **Nome e ingressi:** `stats.name` = `official_stats` (non `official`: nota del 2026-12-04 su D-73); `kind: official`,
+    `machine_role: eval`; ingressi `official` e `official_tau0`, `primary_experiment` = `official`; esclusioni = tabella
+    di D-44.
+  - **Controllo E5 (D-73 P10), opzione (a):** non si implementa; nessuna riga nuova in `analyze`. È un limite
+    dichiarato: l'indicatore di scostamento cal → test di RQ4 resta uno scostamento approssimato (limite già scritto
+    nella nota del passo 9 su D-73) e non è una misura di deriva.
+  - **Notazione (L3 del passo 7 di F10):** nei testi nuovi e nella tesi τ indica `min_range` (D-40, D-42); il τ-b di
+    Kendall si scrive **r_K**. Gli identificatori del codice (`tau_reference`, colonne del τ-b) non cambiano; i testi
+    storici restano invariati.
+- **Motivazione:** ogni parametro del piano congelato è dichiarato prima dei risultati, con la sua origine; la
+  sensibilità di δ e la concordanza tra metriche entrano nel piano congelato invece di essere calcolate a posteriori;
+  E5 richiederebbe una modifica di `analyze` subito prima del congelamento, per un indicatore descrittivo.
+- **Conseguenze:** modifica strutturale dello schema del piano statistico e delle uscite di `stats` e del report (passo
+  8b di F10): `STATS_CODE_VERSION` 6 → 7 e `REPORT_CODE_VERSION` 2 → 3, golden rigenerate; le uscite esistenti restano
+  invariate (da verificare con un test).
+- **Approvazione:** utente, 2026-12-09, su raccomandazione di Claude Project (piano del passo 8 di F10, punti 2–9;
+  definizione della concordanza scritta qui prima del codice, su richiesta dell'utente; `f1` aggiunta dall'utente alla
+  revisione di 8a).
+- **Collegamenti:** D-07, D-12, D-25, D-30, D-36, D-42, D-43, D-44, D-73, D-76.
+- **Documenti:** piano F10 (passo 8, nota del 2026-12-09); `CLAUDE.md` §3.4.
 
 ---
 
@@ -3941,6 +4190,16 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     `official_stats`.
   - **Versioni del passo 6:** nessun aumento (`FIT_CODE_VERSION`, `ANALYSIS_CODE_VERSION`, `STATS_CODE_VERSION`,
     `REPORT_CODE_VERSION` invariate); snapshot F1 e golden invariati.
+- **Nota di rimando (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente): estensioni dello schema e
+  punti residui.**
+  - **Schema del piano statistico (passo 8b di F10):** chiave `rq2.delta_sensitivity` (sensibilità di δ, D-30) e
+    concordanza tra metriche in RQ1a (r_K e inversioni di segno rispetto a `pca`, a c0); definizioni complete in D-78.
+    `STATS_CODE_VERSION` 6 → 7, `REPORT_CODE_VERSION` 2 → 3, golden di F7 e del report rigenerate; uscite esistenti
+    invariate.
+  - **P10, controllo E5:** non si implementa (D-78, opzione (a)); resta un limite dichiarato della lettura di RQ4.
+  - **P11, notazione:** nei testi nuovi il τ-b di Kendall si scrive r_K; τ indica `min_range` (D-78). Gli
+    identificatori del codice non cambiano.
+  - **Valori del piano ufficiale:** livelli e blocchi in D-42 (approvata il 2026-12-09), gli altri parametri in D-78.
 
 ### D-53 · File tracciati da git (`.pyc`, dataset) — APPROVATA · 2026-11-10
 - **Decisione:** i `.pyc` non sono tracciati: i 35 file già tracciati sono tolti dal tracciamento con
@@ -3999,81 +4258,9 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
 
 ## D. Decisioni aperte (metodologiche)
 
-### D-42 · Livelli dei fattori per RQ1a e RQ1b — APERTA · **Serve entro:** F10.
-- **Nota (2026-11-10, la voce resta APERTA):**
-  - **Raccomandazione per i livelli di `n_past` di `roll_robust_z`:** escludere 2.880 dai livelli ufficiali oppure
-    limitarlo agli esperimenti esplorativi (circa 8 superamenti per un percentile al 99,5% su 1.659 punti autocorrelati).
-  - Già fissato da D-32: fattore "contesto all'inizio del test: sì/no". Vincolo da D-24: soglie mobili solo con `last`.
-- **Nota (2026-11-12, F6, la voce resta APERTA):** in F6 i livelli dei fattori sono dati del piano di analisi
-  (`configs/analysis/<nome>.yaml`, D-72 C8): nessun valore predefinito nel codice; le combinazioni presenti in tabella
-  (scoring, soglie, `n_past`, PA) sono quelle elencate nel piano. I piani usati in F6 sono solo sintetici, nei test.
-- **Nota (2026-11-16, F7, la voce resta APERTA):** i blocchi della decomposizione (D-25), i livelli letti da RQ1a /
-  RQ1b, la configurazione canonica di riferimento per τ e la versione principale di η² sono dati del piano statistico
-  (D-73 P5), senza default.
-- **Nota (2026-11-26, F9, la voce resta APERTA):** la voce si deciderà dopo aver visto le prestazioni per modello sulle
-  6 macchine dev nel report di selezione di F9 (passo 4, D-41). È inevitabile, perché F9 precede F10; da dichiarare
-  nella tesi.
-- **Nota (2026-11-30, F9 passo 6, la voce resta APERTA):** i piani `configs/analysis/timing_no_rolling.yaml` e
-  `timing_with_rolling.yaml` hanno livelli provvisori **solo per misurare la durata di `analyze`** (soglie mobili con
-  livelli {99,0, 99,5} × `n_past` {720, 1440}, 2.880 escluso come da nota del 2026-11-10; PA solo su statica e
-  oracolo): non anticipano questa voce. Dettagli nella sezione F9 di `piano_operativo.md` (passo 6).
-- **Nota (2026-12-01, F9 passo 6: Fatto; la voce resta APERTA):** durata di `analyze` misurata su `f9_timing_v1`
-  (fit di V1 di F8), commit `a3834c1`, registro righe 70–73. Analisi **solo tempi, mai risultati**: `77fbddd5adfb`
-  (`timing_no_rolling`, run `20261130T145011-6417bdbc`, 336,7 s) e `91591915c040` (`timing_with_rolling`, run
-  `20261130T145603-3517616c`, 1039,1 s); soglie mobili = differenza, 702,5 s. Thread non registrati dallo stadio di
-  analisi (limite; correzione da proporre prima di F10).
-  - **Estrapolazione a un esperimento di F11** (stimatore a rapporto fit × punti di cal + test, rapporto 5,147: 22
-    macchine di valutazione, lunghezze lette come solo conteggio di righe senza label; 29 fit per macchina = 9 modelli
-    con 5 seed per i 5 con seed, D-09, D-69): T = 0,48 h statica + 1,00 h soglie mobili = **1,49 h** (0,97 h senza i
-    due AE non addestrati). Con 1 + livelli di scaler di RQ1b (numero aperto qui): 1,49 h, 2,97 h, 4,46 h per 1, 2, 3
-    esperimenti. Coefficienti per il passo 8 e ipotesi nella nota «Fatto» del passo 6 di `piano_operativo.md`.
-  - **Per questa voce:** il costo delle soglie mobili è circa 2/3 di T con 8 coppie mobili; ogni coppia in meno nel
-    piano ufficiale riduce T in proporzione (ipotesi di costo lineare nelle coppie). Nessun livello si sceglie qui.
-  - **Deviazione dichiarata (decisione dell'utente, opzione C):** nessuna ottimizzazione di `analyze`, benché la regola
-    del 2026-11-30 (T > 1 h → stadio 2) lo prevedesse. Motivo: regola di sola ingegneria, senza effetto sui
-    risultati; T vicino alla soglia (0,97 h senza AE non addestrati, dentro la banda di ripetizione); analisi non
-    sorvegliate (1,5–4,5 h) contro circa 14 h di fit per esperimento; rischio di modificare `analyze` prima del
-    congelamento di F10 (scadenza 2026-12-10). Il golden nuovo resta da scrivere solo se in futuro si ottimizza.
-- **Nota (2026-12-01, F9 passo 8: costi per numero di livelli di scaler; la voce resta APERTA):** nessun livello si
-  sceglie qui. Ogni livello di scaler di RQ1b è un esperimento intero (lo scaler entra nel `fit_key`), eseguito in
-  serie dopo l'ufficiale. Per esperimento: fit 9,26 h (principale) / 11,57 h (× 1,25), `analyze` 0,48–1,49 h per
-  0–8 coppie di soglie mobili, disco 6,90 GB. Totali con fit × 1,25 e k = 8:
+Nessuna voce aperta.
 
-  | livelli di scaler oltre all'ufficiale | esperimenti | ore | ore con il 10% sul fit | disco dei fit |
-  |---|---|---|---|---|
-  | 0 | 1 | 13,1 | 14,2 | 6,9 GB |
-  | 1 | 2 | 26,1 | 28,4 | 13,8 GB |
-  | 2 | 3 | 39,2 | 42,7 | 20,7 GB |
-
-  Calendario e ipotesi nella nota «Fatto» del passo 8 di `piano_operativo.md` (con inizio dal 2026-12-03 al
-  2026-12-06 e PC acceso giorno e notte, tutti e tre i casi finiscono prima del 2026-12-10).
-- **Nota (2026-12-02, F10: parte decisa dall'utente; la voce resta APERTA per il resto):**
-  - **Scaler di RQ1b: 2 livelli, quindi 2 esperimenti in tutto,** entrambi `kind: official`:
-    - canonico, minmax su fit con τ = `min_range` = 0,02 (D-40, D-65): esperimento primario (`official`);
-    - τ = 0 (valore storico di `min_range`; stesso split `split3`, stesso scaler minmax su fit, nessun clip): esperimento
-      `official_tau0`, che differisce dal primario **solo** per `preprocessing.min_range` (controllo di D-73 P6 (ii)).
-    - Non è lo «scaler storico» della pipeline congelata (`legacy2`, fit sull'80%): cambia solo τ.
-    - Lo scaler entra nel `fit_key`: `official_tau0` rifà tutti i fit. Costo (nota del 2026-12-01 sopra): 2
-      esperimenti, circa 26,1 h con k = 8 coppie mobili (28,4 h con il 10% di margine sul fit), circa 13,8 GB di fit.
-  - **c0 dei blocchi di RQ1b: opzione B**, la configurazione selezionata come mappa {modello: terna di scoring} di
-    `configs/tuning/selected.yaml`, ai livelli di c0 degli altri fattori del blocco. Nel blocco `free` / `ap_norm` con
-    preproc = esperimento primario, Δ(c0) coincide con il Δ di RQ2. Revisione di D-73 (P11 e nota del passo 1-bis):
-    nota del 2026-12-02 su D-73. La decomposizione η² non dipende da c0.
-  - **Ruoli dei modelli nel piano statistico:**
-    - `pca_pointwise`: baseline descrittiva (`descriptive_baselines`, riga di `rq2.baselines`; D-37, nota del
-      2026-12-02);
-    - AE non addestrati (`conv_autoencoder_untrained`, `lstm_autoencoder_untrained`): baseline descrittive (D-69);
-    - `rolling_zscore` e `input_norm`: modelli confrontati nei blocchi di RQ1a e in RQ4, e in RQ1b dove lo schema lo
-      permette (`input_norm` nei blocchi con la griglia di scoring; `rolling_zscore` solo in blocchi `native`, D-25).
-  - **Correzione di costo:** le soglie mobili costano circa **0,125 h per coppia e per esperimento** (1,00 h / 8 coppie,
-    nota del 2026-12-01 sopra, ipotesi di costo lineare nelle coppie).
-  - **Da dichiarare (nella tesi):** τ = 0,02 è stato fissato come canonico (D-40) dopo una misura in sola lettura dei
-    range sulle 6 macchine dev (nessuna metrica) e l'effetto di τ (passaggio V2 → V1) è stato misurato in F8 sulle dev:
-    il livello τ = 0 di RQ1b è un fattore la cui scelta canonica è stata informata dalle macchine di sviluppo.
-  - **Restano da decidere** (proposta a parte, passo 8 del piano F10): livelli delle soglie statiche e mobili e
-    `n_past`; griglia di scoring del piano di analisi; blocchi di RQ1a, RQ1b e RQ4; versione principale di η²; livelli
-    di c0 dei fattori di misura in RQ1a.
-
+*(D-42 è stata approvata il 2026-12-09 ed è passata alla sezione B.)*
 *(D-75 è stata approvata il 2026-11-20 ed è passata alla sezione B.)*
 *(D-38, D-39 e D-40 sono state approvate il 2026-11-24 e sono passate alla sezione B.)*
 *(D-30, D-37, D-41, D-46, D-57 e D-74 sono state approvate il 2026-11-26 e sono passate alla sezione B.)*
