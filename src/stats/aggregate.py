@@ -89,6 +89,8 @@ def _roles_for(uid: str, d: Dict[str, Any]):
     ref_scored, ref_pair = None, None
     if rq == "rq2" or (rq == "descriptive" and d["rq2"] is not None):
         ref_scored = _scored(d["rq2"]["reference"])        # identità completa, anche nelle descrittive
+    elif rq == "rq1a_concordance":                    # D-78: riferimento della concordanza, identità completa
+        ref_scored = _scored(d["rq1a"]["metric_concordance"]["reference"])
     elif rq in ("rq1a", "rq1b"):
         blk = next(b for b in d[rq]["blocks"] if b["name"] == name)
         dr = blk["delta_reference"]

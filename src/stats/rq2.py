@@ -17,6 +17,12 @@ RQ2 «non calcolabile» (un gruppo sotto il minimo dopo le esclusioni, D-76): ne
 hanno stato ``not_computable``, motivo e IC ed esito vuoti; le descrittive restano.
 ``inference``: ``confirmatory`` solo con ``kind: official`` e solo per famiglia e riferimento.
 Wilcoxon non si calcola (D-73, nota del passo 7): il sign-flip esatto ha già il ruolo di supporto.
+
+Sensibilità di δ (D-30, D-78; F10 passo 8b), solo se ``rq2.delta_sensitivity`` non è null: tabella
+``rq2_delta_sensitivity`` con la regola a quattro esiti applicata con ogni δ agli **stessi IC** dei membri (nessuna
+replica nuova). Per ogni membro una riga per δ, in ordine crescente: ``delta_role = primary`` per ``rq2.delta`` (ripete
+l'esito principale, con la sua ``inference``) e ``sensitivity`` per gli altri, sempre ``exploratory``. Senza IC (RQ2 non
+calcolabile) nessun esito, con lo stato e il motivo dei membri.
 """
 
 from dataclasses import dataclass
@@ -37,6 +43,9 @@ SUMMARY_COLUMNS = ("rq",) + IDENTITY + (
     "model_role", "inference", "statistic", "metric", "theta_hat", "median", "n_pos", "n_neg", "n_zero",
     "n_machines", "se", "lower", "upper", "ci_level", "ci_status", "outcome", "delta", "m", "alpha", "sign_flip_p",
     "sign_flip_role", "status", "reason")
+SENSITIVITY_COLUMNS = ("rq",) + IDENTITY + (
+    "model_role", "delta_role", "inference", "metric", "delta", "theta_hat", "lower", "upper", "ci_level", "outcome",
+    "status", "reason")
 DELTA_COLUMNS = IDENTITY + ("model_role", "machine", "group", "value_member", "value_reference", "delta", "status",
                             "reason")
 
@@ -48,6 +57,7 @@ class RQ2Result:
     rows: pd.DataFrame          # righe riassuntive (una per modello)
     deltas: pd.DataFrame        # tabella lunga di Δ per (membro o baseline, macchina)
     stats_json: Dict[str, Any]  # blocco RQ2 di stats.json
+    sensitivity: Optional[pd.DataFrame] = None     # rq2_delta_sensitivity (None se la chiave è null)
 
 
 def _key(r: Mapping[str, Any]) -> Tuple[str, ...]:
@@ -56,6 +66,31 @@ def _key(r: Mapping[str, Any]) -> Tuple[str, ...]:
 
 def _defined(v: Any) -> bool:
     return v is not None and np.isfinite(v)
+
+
+def delta_sensitivity_rows(plan: sp.StatsPlan, summary: pd.DataFrame) -> pd.DataFrame:
+    """Tabella ``rq2_delta_sensitivity`` dalle righe dei membri di ``rq2_summary`` (vedi il docstring del modulo)."""
+    rq2 = plan.to_dict()["rq2"]
+    if rq2 is None or rq2["delta_sensitivity"] is None:
+        raise ValueError("il piano statistico non richiede la sensibilità di δ")
+    deltas = sorted([rq2["delta"]] + list(rq2["delta_sensitivity"]))
+    members = summary[summary["model_role"] == "compared"]
+    by_key = {_key(r): r for _, r in members.iterrows()}
+    rows: List[Dict[str, Any]] = []
+    for f in rq2["family"]:
+        r = by_key.get(_key(f))
+        if r is None:
+            raise ValueError(f"membro della famiglia assente da rq2_summary: {_key(f)}")
+        has_ci = _defined(r["lower"]) and _defined(r["upper"])
+        for d in deltas:
+            primary = d == rq2["delta"]
+            rows.append(dict(zip(IDENTITY, _key(f)), rq="rq2", model_role="compared",
+                             delta_role="primary" if primary else "sensitivity",
+                             inference=r["inference"] if primary else "exploratory", metric=rq2["metric"], delta=d,
+                             theta_hat=r["theta_hat"], lower=r["lower"], upper=r["upper"], ci_level=r["ci_level"],
+                             outcome=dc.decide(r["lower"], r["upper"], d) if has_ci else None,
+                             status=r["status"], reason=r["reason"]))
+    return pd.DataFrame(rows, columns=list(SENSITIVITY_COLUMNS))
 
 
 def assemble_rq2(plan: sp.StatsPlan, filtered, mt: pd.DataFrame) -> RQ2Result:
@@ -154,4 +189,12 @@ def assemble_rq2(plan: sp.StatsPlan, filtered, mt: pd.DataFrame) -> RQ2Result:
         "n_per_group_start": dict(filtered.units["rq2"].groups_start), "n_per_group": dict(iv.n_per_group),
         "n_machines": len(kept), "exclusions": exclusions,
     }
-    return RQ2Result(iv.status, iv.reason, summary, deltas, stats_json)
+    sens = None
+    if rq2["delta_sensitivity"] is not None:                 # solo aggiunte (F10 passo 8b)
+        sens = delta_sensitivity_rows(plan, summary)
+        stats_json["delta_sensitivity"] = {
+            "inference": "exploratory", "deltas": list(rq2["delta_sensitivity"]), "primary_delta": rq2["delta"],
+            "ci_level": level, "rule": "regola a quattro esiti agli stessi IC di RQ2 (D-30, D-78)",
+            "outcomes": [{**{k: r[k] for k in IDENTITY}, "delta": r["delta"], "delta_role": r["delta_role"],
+                          "outcome": r["outcome"]} for _, r in sens.iterrows()]}
+    return RQ2Result(iv.status, iv.reason, summary, deltas, stats_json, sens)

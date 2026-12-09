@@ -20,10 +20,21 @@ File ``configs/stats/<nome>.yaml``, validato con le regole di F2: chiave sconosc
     riscontro con lo schema dei modelli (D-73, nota del 2026-11-20): un modello ``*_untrained`` (D-69) compare solo
     qui, mai come modello confrontato, qualunque sia il suo ``config_id``; la lista resta aperta ad altri modelli;
   * ``rq2``, ``rq1a``, ``rq1b``, ``rq3``, ``rq4``: ognuna obbligatoria, ``null`` per non calcolarla; almeno una non
-    nulla; ``rq3`` richiede ``rq2``.
+    nulla; ``rq3`` richiede ``rq2``;
+  * ``rq2.delta_sensitivity`` (D-30, D-78; F10 passo 8b): obbligatoria, ``null`` per non calcolarla; altrimenti lista
+    non vuota di δ > 0, senza duplicati e diversi da ``rq2.delta``, ordinata nella forma canonica. Esiti esplorativi
+    con gli stessi IC di RQ2; la decisione confermativa resta con ``rq2.delta``;
+  * ``rq1a.metric_concordance`` (D-78; F10 passo 8b): obbligatoria, ``null`` per non calcolarla; altrimenti
+    ``{metrics, threshold, models, reference}``: almeno 2 metriche «più alto è meglio» non diagnostiche
+    (``CONCORDANCE_METRICS``; al più una tra ``ap``, ``ap_norm``, ``ap_over_p``, che per macchina danno lo stesso
+    ranking), ``threshold`` static_pct se c'è una metrica della tabella thr e ``null`` altrimenti, almeno 2 modelli con
+    la loro terna (una sola per coppia ``(model, config_id)``; per i modelli di ``rq2`` la terna di ``rq2``),
+    ``reference`` tra i modelli. c0 fissata (``FIXED["concordance"]``): esperimento primario, scenario ``primary``,
+    ``ts_agg = last``, ``pa`` falso.
 
 Fissati per definizione (nessuna chiave; un cambiamento è un cambiamento del codice): RQ2 scenario ``primary`` e
-``ts_agg = last``; RQ1b e RQ4 scenario ``primary``, ``ts_agg = last``, ``pa`` falso (``FIXED``).
+``ts_agg = last``; RQ1b, RQ4 e la concordanza tra metriche scenario ``primary``, ``ts_agg = last``, ``pa`` falso
+(``FIXED``).
 
 Regole principali: il random non è mai un livello del fattore modello (P7); ``rq2.ci.method`` ammette solo
 ``stratified_bootstrap_t`` (D-76; ``stratified_bca`` e il gerarchico sono rifiutati); ``min_machines_per_group`` ≥ 5
@@ -65,12 +76,13 @@ from src.utils.schema import ConfigError
 
 # Da incrementare a mano quando cambia la numerica della statistica o il contratto delle sue uscite (entra in
 # ``stats_id``, D-73 P6).
-STATS_CODE_VERSION = 6          # 2: status nel blocco rq4 (passo 11); 3: avvertenza di potenza di RQ3 e
+STATS_CODE_VERSION = 7          # 2: status nel blocco rq4 (passo 11); 3: avvertenza di potenza di RQ3 e
                                 # n_exclude_fit_cases nella sensibilità (passo 11-bis); 4: stats_id senza tempi
                                 # misurati né identità del run, identity_exclusions in stats.json (passo 12);
                                 # 5: vus_pr ammessa (HIGHER_IS_BETTER), F10 passo 2 (nota su D-73);
                                 # 6: c0 per modello in RQ1b, tabella machines negli ingressi, quattro descrittori di
-                                # D-43 in RQ3 (F10 passo 5, nota su D-73)
+                                # D-43 in RQ3 (F10 passo 5, nota su D-73); 7: rq2.delta_sensitivity e
+                                # rq1a.metric_concordance (F10 passo 8b, D-78), solo aggiunte
 SHORT_NAME_RE = re.compile(r"[a-z0-9_]{1,32}")
 SHORT_NAME_MAX = 32
 
@@ -114,6 +126,7 @@ FIXED = {
     "rq2": {"scenario": PRIMARY, "ts_agg": LAST},
     "rq1b": {"scenario": PRIMARY, "ts_agg": LAST, "pa": False},
     "rq4": {"scenario": PRIMARY, "ts_agg": LAST, "pa": False},
+    "concordance": {"scenario": PRIMARY, "ts_agg": LAST, "pa": False},
 }
 
 RANDOM = "random_baseline"
@@ -125,6 +138,18 @@ NATIVE_SCORING = {"window_time_agg": "none", "sensor_agg": "native", "normalizer
 RESIDUAL_WTA = _schema.RESIDUAL_AGGS                        # D-33: last, mean
 RESIDUAL_SENSOR_AGGS = tuple(a for a in ts.SENSOR_AGGS if a != "native")
 SCORING_KEYS = ("window_time_agg", "sensor_agg", "normalizer")
+
+# Concordanza tra metriche (D-78): metriche «più alto è meglio» (stesso elenco di ``decisions.HIGHER_IS_BETTER``,
+# verificato da un test) e non diagnostiche; il verso conta, perché i ranking di due metriche diverse si confrontano.
+CONCORDANCE_METRICS = ("ap", "ap_norm", "ap_over_p", "roc_auc", "vus_pr", "f1", "precision", "recall", "event_recall")
+SAME_RANKING_METRICS = ("ap", "ap_norm", "ap_over_p")     # per macchina trasformazioni crescenti di AP (D-78)
+CONCORDANCE_KEYS = ("metrics", "threshold", "models", "reference")
+
+
+def metric_table(metric: str) -> str:
+    """Tabella di una metrica (gli elenchi di ``table_schema`` sono disgiunti, verificato da un test)."""
+    return "free" if metric in ts.FREE_METRICS else "thr"
+
 
 RQ1A_FACTORS = {"free": ("ts_agg", "scenario"), "thr": ("ts_agg", "scenario", "threshold", "pa")}
 RQ1B_FACTORS = {"free": ("scoring", "preproc"), "thr": ("scoring", "threshold", "preproc")}
@@ -447,6 +472,9 @@ def _check_baselines(data: Mapping[str, Any]) -> None:
                 tau = blk["tau_reference"]
                 if tau is not None and is_scoring_map(tau.get("scoring")):      # regola 4 (nota C1 su D-73)
                     check(tau["scoring"], f"{where}.tau_reference.scoring")
+    conc = None if data["rq1a"] is None else data["rq1a"]["metric_concordance"]
+    if conc is not None:                                                     # D-78: baseline escluse (P7)
+        check(conc["models"], "rq1a.metric_concordance.models")
     if data["rq4"] is not None:
         check(data["rq4"]["models"], "rq4.models")
 
@@ -479,7 +507,7 @@ def _check_experiments(data: Mapping[str, Any]) -> None:
 
 
 def _rq2(v: Any, kind: str) -> Dict[str, Any]:
-    d = _keys(v, "rq2", ("metric", "reference", "family", "delta", "alpha", "ci", "sign_flip",
+    d = _keys(v, "rq2", ("metric", "reference", "family", "delta", "delta_sensitivity", "alpha", "ci", "sign_flip",
                          "min_machines_per_group", "baselines", "random_baseline"))
     metric = _choice(ts.FREE_METRICS)(d["metric"], "rq2.metric")
     if kind == OFFICIAL and metric != OFFICIAL_RQ2_METRIC:
@@ -489,8 +517,10 @@ def _rq2(v: Any, kind: str) -> Dict[str, Any]:
     family = _levels(d["family"], "rq2.family", _scored_model)
     if ref in family:
         raise ConfigError("rq2.family: il modello di riferimento non si confronta con sé stesso")
+    delta = _real(0.0, True)(d["delta"], "rq2.delta")
     return {"metric": metric, "reference": ref, "family": family,
-            "delta": _real(0.0, True)(d["delta"], "rq2.delta"),
+            "delta": delta,
+            "delta_sensitivity": _delta_sensitivity(d["delta_sensitivity"], delta),
             "alpha": _real(0.0, True, 1.0, True)(d["alpha"], "rq2.alpha"),
             "ci": _ci(d["ci"], "rq2.ci", kind),
             "sign_flip": _bool(d["sign_flip"], "rq2.sign_flip"),          # enumerazione esatta (passo 6)
@@ -499,6 +529,18 @@ def _rq2(v: Any, kind: str) -> Dict[str, Any]:
             # righe descrittive di RQ2 (passo 7): baseline descrittive con la loro terna di scoring, e la random
             "baselines": _levels(d["baselines"], "rq2.baselines", _scored_model, nonempty=False),
             "random_baseline": _bool(d["random_baseline"], "rq2.random_baseline")}
+
+
+def _delta_sensitivity(v: Any, delta: float) -> Optional[List[float]]:
+    """Sensibilità di δ (D-30, D-78): ``null`` oppure lista non vuota di δ > 0, unici, diversi da ``rq2.delta``."""
+    if v is None:
+        return None
+    path = "rq2.delta_sensitivity"
+    values = _levels(v, path, _real(0.0, True))
+    if delta in values:
+        raise ConfigError(f"{path}: contiene rq2.delta = {delta!r}: la sensibilità elenca solo i δ alternativi (la "
+                          "decisione con rq2.delta è già l'esito principale, D-78)")
+    return sorted(values)                       # ordine numerico (forma canonica)
 
 
 def _check_rq2_baselines(data: Mapping[str, Any]) -> None:
@@ -679,9 +721,65 @@ def _rq1b_block(v: Any, path: str) -> Dict[str, Any]:
 
 
 def _rq1(v: Any, path: str, block_fn) -> Dict[str, Any]:
-    d = _keys(v, path, ("eta2_principal", "blocks"))
-    return {"eta2_principal": _choice(ETA2_VERSIONS)(d["eta2_principal"], f"{path}.eta2_principal"),
-            "blocks": _blocks(d["blocks"], f"{path}.blocks", block_fn)}
+    keys = ("eta2_principal", "blocks") + (("metric_concordance",) if path == "rq1a" else ())
+    d = _keys(v, path, keys)
+    out = {"eta2_principal": _choice(ETA2_VERSIONS)(d["eta2_principal"], f"{path}.eta2_principal"),
+           "blocks": _blocks(d["blocks"], f"{path}.blocks", block_fn)}
+    if path == "rq1a":
+        out["metric_concordance"] = _concordance(d["metric_concordance"])
+    return out
+
+
+def _concordance(v: Any) -> Optional[Dict[str, Any]]:
+    """Concordanza tra metriche di RQ1a (D-78): ``null`` oppure la definizione di c0 (vedi il docstring del modulo)."""
+    if v is None:
+        return None
+    path = "rq1a.metric_concordance"
+    d = _keys(v, path, CONCORDANCE_KEYS)
+    metrics = _levels(d["metrics"], f"{path}.metrics", _choice(CONCORDANCE_METRICS))
+    if len(metrics) < 2:
+        raise ConfigError(f"{path}.metrics: servono almeno 2 metriche (concordanza tra coppie di metriche, D-78)")
+    same = [m for m in metrics if m in SAME_RANKING_METRICS]
+    if len(same) > 1:
+        raise ConfigError(f"{path}.metrics: {same} danno per ogni macchina lo stesso ranking (trasformazioni crescenti "
+                          "di AP, D-78): al più una")
+    needs_thr = any(metric_table(m) == "thr" for m in metrics)
+    if needs_thr:
+        if d["threshold"] is None:
+            raise ConfigError(f"{path}.threshold: obbligatoria (non null) con una metrica della tabella thr "
+                              f"{[m for m in metrics if metric_table(m) == 'thr']}")
+        thr = _threshold((STATIC,), "concordanza: soglia statica canonica, D-78")(d["threshold"], f"{path}.threshold")
+    else:
+        if d["threshold"] is not None:
+            raise ConfigError(f"{path}.threshold: null senza metriche della tabella thr")
+        thr = None
+    models = _levels(d["models"], f"{path}.models", _scored_model)
+    pairs = [_pair(m) for m in models]
+    twice = sorted({p for p in pairs if pairs.count(p) > 1})
+    if twice:
+        raise ConfigError(f"{path}.models: ogni modello compare con una sola terna (c0), ripetuti {twice}")
+    if len(models) < 2:
+        raise ConfigError(f"{path}.models: servono almeno 2 modelli (ranking)")
+    for m in models:
+        if LAST not in model_ts_aggs(m["model"]):
+            raise ConfigError(f"{path}.models: il modello {m['model']!r} non ha righe con ts_agg 'last' (c0, D-78)")
+    ref = _scored_model(d["reference"], f"{path}.reference")
+    if ref not in models:
+        raise ConfigError(f"{path}.reference: deve essere uno dei modelli della concordanza")
+    return {"metrics": metrics, "threshold": thr, "models": models, "reference": ref}
+
+
+def _check_concordance(data: Mapping[str, Any]) -> None:
+    """Per i modelli di ``rq2`` la terna della concordanza è quella di ``rq2`` (c0 di D-78, come la regola 3 della
+    mappa di c0)."""
+    if data["rq1a"] is None or data["rq1a"]["metric_concordance"] is None or data["rq2"] is None:
+        return
+    rq2 = {_pair(m): {k: m[k] for k in SCORING_KEYS} for m in [data["rq2"]["reference"]] + data["rq2"]["family"]}
+    for m in data["rq1a"]["metric_concordance"]["models"]:
+        want, got = rq2.get(_pair(m)), {k: m[k] for k in SCORING_KEYS}
+        if want is not None and got != want:
+            raise ConfigError(f"rq1a.metric_concordance.models: {_pair(m)} ha la terna {got}, in rq2 {want}: c0 usa la "
+                              "terna di rq2 (D-78)")
 
 
 def _rq3(v: Any, kind: str) -> Dict[str, Any]:
@@ -756,6 +854,7 @@ def validate_stats_plan(raw: Any) -> StatsPlan:
     _check_rq2_baselines(data)
     _check_baselines(data)
     _check_scoring_maps(data)
+    _check_concordance(data)
     return StatsPlan(data)
 
 

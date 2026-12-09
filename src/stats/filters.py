@@ -10,7 +10,10 @@ Unità di inferenza (portata di ``exclude_machine_pair``):
     oracolo o PA vero come livelli dichiarati dei fattori di misura;
   * ``rq1b/<blocco>``: il blocco, dagli esperimenti dei suoi livelli di preproc;
   * ``rq4``: il blocco intero (stesso insieme di macchine per tutte le metriche);
-  * ``descriptive/<i>``: ogni voce delle descrittive (tutti i modelli, baseline comprese), nell'ordine normalizzato.
+  * ``descriptive/<i>``: ogni voce delle descrittive (tutti i modelli, baseline comprese), nell'ordine normalizzato;
+  * ``rq1a_concordance/<metrica>`` (F10 passo 8b, D-78): una per metrica della concordanza, solo se
+    ``rq1a.metric_concordance`` non è null; dall'esperimento primario, c0 fissata (``plan.FIXED["concordance"]``, per le
+    metriche thr la soglia del piano), i modelli della concordanza con la loro terna.
 Una cella è l'insieme delle righe che un'unità usa; le celle non usate da nessuna unità non generano esclusioni (i
 loro NaN si contano in ``unused_nan``).
 
@@ -46,6 +49,7 @@ PRIMARY, LAST = sp.PRIMARY, sp.LAST
 MEASURE = ("value", "nan_reason", "n_eval_points", "n_events", "prevalence", "n_cal_points", "diagnostic")
 FIT_RULES = ("nonfinite_loss", "nonfinite_cal", "nonfinite_test")
 DELAY = sp.DELAY
+CONCORDANCE_PREFIX = "rq1a_concordance/"          # = concordance.UNIT_PREFIX (verificato da un test)
 
 
 class FilterError(RuntimeError):
@@ -173,6 +177,21 @@ def plan_units(plan: sp.StatsPlan) -> List[Unit]:
                 return m
             units.append(Unit(f"rq1a/{b['name']}", b["table"], (primary,), {s[:2] for s in scored} | {rnd},
                               True, mask))
+    conc = None if d["rq1a"] is None else d["rq1a"]["metric_concordance"]
+    if conc is not None:
+        fx = sp.FIXED["concordance"]
+        scored = {(m["model"], m["config_id"]) + _sc(m) for m in conc["models"]}
+        for metric in conc["metrics"]:
+            table = sp.metric_table(metric)
+
+            def mask(df, metric=metric, table=table, scored=scored):
+                m = common(df, table, (primary,), False) & (df["metric"] == metric) & \
+                    (df["scenario"] == fx["scenario"]) & (df["ts_agg"] == fx["ts_agg"]) & _isin(df["_scored"], scored)
+                if table == "thr":
+                    m &= (df["_thr"] == _decl_thr(conc["threshold"])) & (df["pa"] == fx["pa"])
+                return m
+            units.append(Unit(f"{CONCORDANCE_PREFIX}{metric}", table, (primary,), {s[:2] for s in scored}, False,
+                              mask))
     if d["rq1b"] is not None:
         for b in d["rq1b"]["blocks"]:
             pairs = {(m["model"], m["config_id"]) for m in b["models"]}

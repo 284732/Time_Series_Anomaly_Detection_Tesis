@@ -101,10 +101,10 @@ def stats_plan(cfg, config_sha, plan_sha) -> dict:
             {"table": "thr", "metric": "f1", "scenario": "primary", "ts_agg": "last", "threshold": static}],
         "descriptive_baselines": [ref(u) for u in UNTRAINED],
         "rq2": {"metric": "ap_norm", "reference": scored(PCA), "family": [scored(CONV), scored(LSTM), scored(FC)],
-                "delta": 0.05, "alpha": 0.05,
+                "delta": 0.05, "delta_sensitivity": None, "alpha": 0.05,
                 "ci": {"method": "stratified_bootstrap_t", "n_boot": 500, "seed": 1}, "sign_flip": True,
                 "min_machines_per_group": 5, "baselines": [scored(u) for u in UNTRAINED], "random_baseline": True},
-        "rq1a": {"eta2_principal": "without_machine", "blocks": [
+        "rq1a": {"eta2_principal": "without_machine", "metric_concordance": None, "blocks": [
             {"name": "ae_protocol", "table": "thr", "metric": "f1", "models": [scored(CONV), scored(LSTM)],
              "factors": {"ts_agg": ["last", "mean", "max"], "scenario": ["primary", "test_context"],
                          "threshold": [static, {"policy": "oracle"}], "pa": [False, True]},

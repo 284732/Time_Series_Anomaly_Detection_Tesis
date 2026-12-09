@@ -56,9 +56,9 @@ def report_stats(tmp_path_factory):
 
     A fine sessione l'hash della cartella deve essere invariato: nessun test la modifica.
     """
-    from tests.fixtures.stats_report import build_report_stats, tree_sha256
+    from tests.fixtures.stats_report import build_report_env, tree_sha256
     root = tmp_path_factory.mktemp("rs")
-    stats_dir = build_report_stats(root)
+    env, stats_dir = build_report_env(root)
     before = tree_sha256(root / "store")
-    yield {"root": root, "stats_dir": stats_dir, "store": root / "store"}
+    yield {"root": root, "stats_dir": stats_dir, "store": root / "store", "env": env}
     assert tree_sha256(root / "store") == before, "un test ha modificato lo store condiviso del report"

@@ -54,13 +54,27 @@ def build_analyses(root: Path) -> dict:
 
 
 def report_plan(env: dict) -> dict:
-    """Piano statistico del report: quello d'integrazione con ritardo tra le descrittive di RQ4 e sensibilità P8."""
+    """Piano statistico del report: quello d'integrazione con ritardo tra le descrittive di RQ4 e sensibilità P8; da F10
+    passo 8b anche sensibilità di δ e concordanza tra metriche (``add_delta_sensitivity_and_concordance``)."""
     import tests.test_f7_integration as it
     plan = it.stats_plan(env["specs"], env["plan_shas"])
     plan["rq4"]["descriptive_metrics"] = ["detection_delay", "event_recall"]
     plan["exclusions"]["nonfinite_cal"] = "exclude_fit"
     plan["exclusions"]["exclude_fit_sensitivity"] = True
     add_c0_map_and_data_descriptors(plan)
+    add_delta_sensitivity_and_concordance(plan)
+    return plan
+
+
+def add_delta_sensitivity_and_concordance(plan: dict) -> dict:
+    """F10 passo 8b (D-78): δ della sensibilità [0,02; 0,10] e concordanza tra le quattro metriche di D-78 alla soglia
+    statica 98, con i modelli di rq2 alle loro terne (riferimento pca). L'ambiente ha due soli modelli confrontabili:
+    r_K vale ±1 o non è definito, ma tutte le uscite e le sezioni del report sono esercitate."""
+    plan["rq2"]["delta_sensitivity"] = [0.02, 0.10]
+    models = [copy.deepcopy(plan["rq2"]["reference"])] + copy.deepcopy(plan["rq2"]["family"])
+    plan["rq1a"]["metric_concordance"] = {"metrics": ["ap_norm", "roc_auc", "vus_pr", "f1"],
+                                          "threshold": {"policy": "static_pct", "level": 98.0},
+                                          "models": models, "reference": copy.deepcopy(plan["rq2"]["reference"])}
     return plan
 
 
@@ -88,6 +102,11 @@ def add_c0_map_and_data_descriptors(plan: dict) -> dict:
 
 def build_report_stats(root: Path) -> Path:
     """Cartella di statistiche sintetica completa; ritorna ``<store>/stats/<stats_id>``."""
+    return build_report_env(root)[1]
+
+
+def build_report_env(root: Path):
+    """(ambiente delle analisi di ``build_analyses``, cartella di statistiche pubblicata)."""
     from src.stats import run as rn
     env = build_analyses(root)
     old = os.getcwd()
@@ -95,7 +114,7 @@ def build_report_stats(root: Path) -> Path:
     try:
         rep = rn.run_stats(report_plan(env), [(copy.deepcopy(env["specs"][e]), env["aids"][e]) for e in env["order"]],
                            datasets_dir=env["paths"]["spec"].parent, repo_root=env["repo"])
-        return rep.stats_dir
+        return env, rep.stats_dir
     finally:
         os.chdir(old)
 

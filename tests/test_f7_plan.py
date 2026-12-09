@@ -85,6 +85,7 @@ def _plan():
             "reference": _pca(),
             "family": [_conv(), _lstm()],
             "delta": 0.05,
+            "delta_sensitivity": None,                    # F10 passo 8b: obbligatoria, null = non calcolare
             "alpha": 0.05,
             "ci": {"method": "stratified_bootstrap_t", "n_boot": 2000, "seed": 20261116},
             "sign_flip": True,
@@ -109,6 +110,7 @@ def _plan():
                  "tau_reference": {"ts_agg": "last", "scenario": "primary"},
                  "delta_reference": _pca()},
             ],
+            "metric_concordance": None,                   # F10 passo 8b: obbligatoria, null = non calcolare
         },
         "rq1b": {
             "eta2_principal": "total",
@@ -297,6 +299,10 @@ def _mutations():
         {("exclusions", "min_events", "action"): "error"},
         {("rq2", "metric"): "roc_auc"},
         {("rq2", "delta"): 0.07},
+        {("rq2", "delta_sensitivity"): [0.02, 0.1]},
+        {("rq1a", "metric_concordance"): {"metrics": ["ap_norm", "f1"],
+                                          "threshold": {"policy": "static_pct", "level": 99.0},
+                                          "models": [_pca(), _conv()], "reference": _pca()}},
         {("rq2", "alpha"): 0.1},
         {("rq2", "ci", "n_boot"): 3000},
         {("rq2", "ci", "seed"): 1},

@@ -6,7 +6,8 @@ Flusso di ``run_stats``:
   ricaricate da ``repo_root`` e protezioni (F10 passo 6b, ``src/utils/frozen.py``) → ``load_inputs`` → ``stats_id`` provvisorio e
   rifiuto se già pubblicato → lock e ``begin_run`` (stage ``stats``, ``config_sha256`` vuoto: gli hash delle config
   sono in ``stats.json``) → ingressi riletti e ``stats_id`` definitivo sotto lock → cartella temporanea → filtri →
-  tabella per macchina → descrittive, RQ2, RQ1a, RQ1b, RQ3, RQ4 secondo il piano (``null`` = saltata) → variante di
+  tabella per macchina → descrittive, RQ2 (con la sensibilità di δ), RQ1a (con la concordanza tra metriche), RQ1b, RQ3,
+  RQ4 secondo il piano (``null`` = saltata; F10 passo 8b: le due aggiunte solo se le chiavi non sono null) → variante di
   sensibilità P8 se dichiarata (``sensitivity/``, sempre ``exploratory`` e ``analysis_variant = sensitivity``) →
   tabelle, ``run_info.json`` e per ultimo ``stats.json`` (marcatore) → rinomina atomica in ``stats/<stats_id>/`` con i
   tentativi di B11 → ``finish_run``. Su eccezione: registro ``failed`` (``interrupted`` per ``KeyboardInterrupt``),
@@ -35,6 +36,7 @@ import pandas as pd
 
 from src.pipeline.store import RUN_INFO_JSON, STATS_JSON, StatsExists, Store, new_run_id
 from src.stats import aggregate as agg
+from src.stats import concordance as cc
 from src.stats import filters as flt
 from src.stats import inputs as si
 from src.stats import plan as sp
@@ -157,6 +159,8 @@ def compute_outputs(plan: sp.StatsPlan, inputs: si.StatsInputs, *, sensitivity: 
     if d["rq2"] is not None:
         res2 = rq2.assemble_rq2(plan, filtered, mt)
         tables["rq2_summary"], tables["rq2_deltas"] = res2.rows, res2.deltas
+        if res2.sensitivity is not None:                  # sensibilità di δ (F10 passo 8b), solo se richiesta
+            tables["rq2_delta_sensitivity"] = res2.sensitivity
         blocks["rq2"] = res2.stats_json
         status["rq2"] = {"status": res2.status, "reason": res2.reason}
     for sec in ("rq1a", "rq1b"):
@@ -172,6 +176,10 @@ def compute_outputs(plan: sp.StatsPlan, inputs: si.StatsInputs, *, sensitivity: 
                     tables[f"{pre}_{suffix}"] = df
         blocks[sec] = {"status": "computed", "blocks": r.stats_json}
         status[sec] = {"status": "computed", "reason": None}
+        if sec == "rq1a" and d["rq1a"]["metric_concordance"] is not None:     # D-78, solo se richiesta
+            conc = cc.assemble_concordance(plan, mt, inputs.primary.machines)
+            tables.update(conc.tables)
+            blocks[sec]["metric_concordance"] = conc.stats_json
     if d["rq3"] is not None:
         r3 = rq3.assemble_rq3(plan, res2, mt, inputs.primary.tables.get(si.MACHINES))   # D-43, F10 passo 5
         tables["rq3_correlations"], tables["rq3_descriptors"] = r3.rows, r3.descriptors

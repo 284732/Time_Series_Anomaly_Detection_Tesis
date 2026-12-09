@@ -125,7 +125,7 @@ def raw_plan(kind="exploratory", sign_flip=True, min_group=5, baselines=True, ra
         "descriptive_baselines": [{"model": "conv_autoencoder", "config_id": CID["untrained"]}],
         "rq2": {"metric": "ap_norm", "reference": scored("pca"),
                 "family": [scored("conv_autoencoder"), scored("lstm_autoencoder")],
-                "delta": 0.05, "alpha": 0.05,
+                "delta": 0.05, "delta_sensitivity": None, "alpha": 0.05,
                 "ci": {"method": "stratified_bootstrap_t", "n_boot": 10_000 if kind == "official" else 400,
                        "seed": 11},
                 "sign_flip": sign_flip, "min_machines_per_group": min_group,

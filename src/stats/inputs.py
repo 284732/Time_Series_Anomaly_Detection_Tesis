@@ -34,7 +34,11 @@ Controlli, nell'ordine:
      preprocessing distinti tra i livelli;
   10. modelli: ogni (model, config_id) degli ingressi dichiarato nel piano (random escluso); ogni modello dichiarato
       presente nell'esperimento da cui si legge;
-  11. livelli: ogni livello dichiarato compare in almeno una riga (completezza delle celle: passo 4).
+  11. livelli: ogni livello dichiarato compare in almeno una riga (completezza delle celle: passo 4);
+  12. concordanza tra metriche (F10 passo 8b, D-78), solo se ``rq1a.metric_concordance`` non è null: il piano di
+      analisi dell'esperimento primario (``analysis.json``) contiene scenario ``primary``, ``ts_agg`` ``last`` e, con una
+      metrica thr, la soglia statica del piano; ogni (modello, metrica) ha righe nella configurazione c0. Errore, mai
+      un salto silenzioso.
 
 ``stats_id_components`` / ``stats_id``: hash canonico di ``stats_plan_sha256``, ``STATS_CODE_VERSION``, ingressi
 ordinati (kind, esperimento, ``analysis_id``, sha256 di ``analysis.json`` e dei file delle tabelle) e ambiente.
@@ -543,9 +547,15 @@ def _declared_models(d: Mapping[str, Any]) -> Set[Tuple[str, str]]:
         if d[sec] is not None:
             for blk in d[sec]["blocks"]:
                 out |= _pairs(blk["models"])
+    out |= _pairs(_concordance_models(d))
     if d["rq4"] is not None:
         out |= _pairs(d["rq4"]["models"])
     return out
+
+
+def _concordance_models(d: Mapping[str, Any]) -> List[Mapping[str, Any]]:
+    conc = None if d["rq1a"] is None else d["rq1a"]["metric_concordance"]
+    return [] if conc is None else list(conc["models"])
 
 
 def _rows(df: pd.DataFrame, **cond) -> pd.DataFrame:
@@ -659,6 +669,7 @@ def _check_models(plan: sp.StatsPlan, inputs: Mapping[str, StatsInput], failures
         primary_pairs |= _pairs([d["rq2"]["reference"]] + d["rq2"]["family"])
     if d["rq1a"] is not None:
         primary_pairs |= _pairs(m for b in d["rq1a"]["blocks"] for m in b["models"])
+    primary_pairs |= _pairs(_concordance_models(d))
     if d["rq4"] is not None:
         primary_pairs |= _pairs(d["rq4"]["models"])
     has(plan.primary_experiment, primary_pairs, "primary_experiment")
@@ -666,6 +677,42 @@ def _check_models(plan: sp.StatsPlan, inputs: Mapping[str, StatsInput], failures
         for blk in d["rq1b"]["blocks"]:
             for e in blk["factors"]["preproc"]:
                 has(e, _pairs(blk["models"]), f"rq1b.blocks[{blk['name']}]")
+
+
+def _check_concordance(plan: sp.StatsPlan, inputs: Mapping[str, Any], failures: List[str]) -> None:
+    """Controllo 12 (vedi il docstring del modulo): la concordanza si calcola solo se il piano di analisi dell'esperimento
+    primario contiene c0 e le righe ci sono tutte."""
+    d = plan.to_dict()
+    conc = None if d["rq1a"] is None else d["rq1a"]["metric_concordance"]
+    primary = inputs.get(plan.primary_experiment)
+    if conc is None or primary is None or any(t not in primary.tables for t in ("free", "thr")):
+        return
+    where = "rq1a.metric_concordance"
+    aplan = (primary.analysis_json or {}).get("plan") or {}
+    fx = sp.FIXED["concordance"]
+    if fx["scenario"] not in (aplan.get("scenarios") or []):
+        failures.append(f"{where}: scenario {fx['scenario']!r} assente dal piano di analisi di "
+                        f"{plan.primary_experiment} (c0, D-78)")
+    if fx["ts_agg"] not in (aplan.get("ts_aggs") or []):
+        failures.append(f"{where}: ts_agg {fx['ts_agg']!r} assente dal piano di analisi di {plan.primary_experiment} "
+                        "(c0, D-78)")
+    thr = conc["threshold"]
+    if thr is not None and thr["level"] not in ((aplan.get("thresholds") or {}).get("static_pct") or []):
+        failures.append(f"{where}: soglia static_pct {thr['level']!r} assente dal piano di analisi di "
+                        f"{plan.primary_experiment} (thresholds.static_pct; soglia statica canonica, D-42, D-78)")
+    missing = []
+    for metric in conc["metrics"]:
+        table = sp.metric_table(metric)
+        for m in conc["models"]:
+            rows = _rows(_scored(primary.tables[table], m), metric=metric, scenario=fx["scenario"],
+                         ts_agg=fx["ts_agg"])
+            if table == "thr":
+                rows = _thr_rows(_rows(rows, pa=fx["pa"]), thr)
+            if rows.empty:
+                missing.append(f"{metric} {m['model']}")
+    if missing:
+        failures.append(f"{where}: righe assenti negli ingressi del piano di analisi per {_short(missing, 10)} "
+                        "(metriche o soglia non calcolate; D-73 P6, D-78)")
 
 
 # ---------------------------------------------------------------- ingresso pubblico
@@ -704,6 +751,7 @@ def load_inputs(plan: sp.StatsPlan, inputs: Sequence[Tuple[Spec, str]],
     _rq1b_experiments(plan, loaded, failures)
     _check_models(plan, loaded, failures)
     _check_levels(plan, loaded, failures)
+    _check_concordance(plan, loaded, failures)
     if failures:
         raise StatsInputError(failures)
     return StatsInputs(plan=plan, inputs=loaded, warnings=warnings)

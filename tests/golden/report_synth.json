@@ -10,8 +10,8 @@
  },
  "identity_outputs": {
   "report.json (normalizzato)": "9cb76534d7e26344976e36545bc06b05abbfd64e91a9434aabfbb64ee138e88c",
-  "report.md": "41654f0aee110b78b247d58e3f941797cdf822ec7806f9337dec658d8551bcc3",
-  "report.tex": "3536dfdf57cd7d72864607d81d86d5b7544654e58dc666f331497ccbb61c6e45",
+  "report.md": "ab8f2edc4616640873c38218e99a8b112228964694aa7ed34e5cedd33aaee594",
+  "report.tex": "df2a4d5b2e32bf58c7475d9e9da67c264677a4d4e71cfd1451f8ece83bdf58e4",
   "tables/dedup_removed.md": "ad8ef0e08417bbf5b577ce7e870ea3e3eeab11b8b51dca5ea96717a636cc40e3",
   "tables/dedup_removed.tex": "c6520525cf4e96f9b2158f93f84a596527219df2d37fd49ca3a0ade36eb65fb1",
   "tables/descriptives_0.csv": "ab3764e07ef62a2fefc043ce3ec67175108f1ee28050b431456b84da34603151",
@@ -84,8 +84,8 @@
   "tables/rq4_offset_summary.tex": "f61716a8737eaaaff32368514b0604f155ab501187a510243fe6734ee4989319",
   "tables/rq_status.md": "e2621224bfe9ed862c085d064072d2d105bcd964650b10a6073ac3580c03fb5f",
   "tables/rq_status.tex": "e449f5a63705306ece98d49c9b8dd50a0e633fbc657dbb588fc12a860cc58cff",
-  "tables/units.md": "63bfb82eac237f530161d14f9ef170158662af175125333ef1534d0ceb7b2c28",
-  "tables/units.tex": "b58382ae15b5d88d903e73bd9d84cd1783f706562071c392ed76bbba014f6219"
+  "tables/units.md": "357fe97e5d4846ccfe5744925a0437c1c2b9800d0e5c2b8376205f64ee460e77",
+  "tables/units.tex": "95b3613e548243bcf71bf3c168605c05c2ff9b2496317b97dbfeeac8742d3aa8"
  },
  "input_analysis_code_versions": {
   "integ_primary": 4,
@@ -93,8 +93,8 @@
  },
  "outputs": {
   "report.json (normalizzato)": "9cb76534d7e26344976e36545bc06b05abbfd64e91a9434aabfbb64ee138e88c",
-  "report.md": "f49c7218187324b82809eccd27234f5bc0d70f0d2bd5a3551293b1fc3dfa7862",
-  "report.tex": "eab4bd6e987230631d36d010fd16a118db94c79387ce3bb853bbc739bbdf4702",
+  "report.md": "18123145a4d5a7a4ff4656602052aea55682415e75f37317aa0c88be0091e2f1",
+  "report.tex": "c95a7c14f7cb482e825c5b10695e9b8982eb1df0f89027a56d469a1c88c8c3e1",
   "tables/dedup_removed.md": "ad8ef0e08417bbf5b577ce7e870ea3e3eeab11b8b51dca5ea96717a636cc40e3",
   "tables/dedup_removed.tex": "c6520525cf4e96f9b2158f93f84a596527219df2d37fd49ca3a0ade36eb65fb1",
   "tables/descriptives_0.csv": "ab3764e07ef62a2fefc043ce3ec67175108f1ee28050b431456b84da34603151",
@@ -167,8 +167,8 @@
   "tables/rq4_offset_summary.tex": "f61716a8737eaaaff32368514b0604f155ab501187a510243fe6734ee4989319",
   "tables/rq_status.md": "e2621224bfe9ed862c085d064072d2d105bcd964650b10a6073ac3580c03fb5f",
   "tables/rq_status.tex": "e449f5a63705306ece98d49c9b8dd50a0e633fbc657dbb588fc12a860cc58cff",
-  "tables/units.md": "63bfb82eac237f530161d14f9ef170158662af175125333ef1534d0ceb7b2c28",
-  "tables/units.tex": "b58382ae15b5d88d903e73bd9d84cd1783f706562071c392ed76bbba014f6219"
+  "tables/units.md": "357fe97e5d4846ccfe5744925a0437c1c2b9800d0e5c2b8376205f64ee460e77",
+  "tables/units.tex": "95b3613e548243bcf71bf3c168605c05c2ff9b2496317b97dbfeeac8742d3aa8"
  },
  "report_code_version": 2,
  "report_json_drop": [
@@ -177,5 +177,5 @@
   "stats_plan_sha256",
   "files"
  ],
- "stats_code_version": 6
+ "stats_code_version": 7
 }

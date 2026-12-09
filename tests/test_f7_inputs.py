@@ -128,11 +128,12 @@ def raw_plan(env):
                         {"table": "thr", "metric": "f1", "scenario": "primary", "ts_agg": "last",
                          "threshold": STATIC}],
         "descriptive_baselines": [],
-        "rq2": {"metric": "ap_norm", "reference": pca, "family": [inorm], "delta": 0.05, "alpha": 0.05,
+        "rq2": {"metric": "ap_norm", "reference": pca, "family": [inorm], "delta": 0.05,
+                "delta_sensitivity": None, "alpha": 0.05,
                 "ci": {"method": "stratified_bootstrap_t", "n_boot": 200, "seed": 1},
                 "sign_flip": True, "min_machines_per_group": 5, "baselines": [],
                 "random_baseline": False},
-        "rq1a": {"eta2_principal": "without_machine", "blocks": [
+        "rq1a": {"eta2_principal": "without_machine", "metric_concordance": None, "blocks": [
             {"name": "measure", "table": "thr", "metric": "f1", "models": [pca, inorm, rz],
              "factors": {"ts_agg": ["last", "mean"], "scenario": ["primary", "test_context"],
                          "threshold": [STATIC, {"policy": "oracle"}], "pa": [False, True]},
