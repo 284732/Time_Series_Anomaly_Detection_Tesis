@@ -103,6 +103,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   Quando e come implementare e validare VUS-PR, e l'elenco delle altre metriche: D-34.
 - **Nota:** la decisione 11 del piano operativo ("δ e metrica primaria") si riduce a δ (D-30).
 - **Documenti:** `CLAUDE.md` §1; proposta §4.7; piano gruppo A punto 3, gruppo C punto 11.
+- **Nota di rimando (2026-12-09, F10 passo 8, il testo sopra resta invariato; utente):** «F1 e metriche con soglia solo
+  per RQ4» va letto insieme alle voci successive: `f1` è usata anche in RQ1a e RQ1b come risposta dei blocchi con
+  soglia (D-25, D-42) e nella concordanza tra metriche di RQ1a (D-78); resta esclusa da RQ2, la cui metrica è
+  `ap_norm` (D-73 P5, `kind: official`). `CLAUDE.md` §1 è allineato.
 
 ### D-08 · 6 macchine di sviluppo + 22 di valutazione — APPROVATA · 2026-11-09
 - **Decisione:** tuning ed esperimenti esplorativi solo sulle 6 macchine di sviluppo (con label); run ufficiali sulle 22
