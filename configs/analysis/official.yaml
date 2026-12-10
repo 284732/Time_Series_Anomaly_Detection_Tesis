@@ -1,0 +1,40 @@
+# GENERATO da scripts/make_official_plans.py (F10 passo 8c): non modificare a mano, si rigenera.
+# Piano di analisi UFFICIALE (D-42; D-72 C8), uno solo per official e official_tau0 (D-42 (d)). Bozza fino al
+# congelamento (passo 9 di F10, registro configs/frozen/registry.yaml).
+# Fonti (sha256 del testo LF):
+#   configs/analysis/tuning.yaml  5548300e4f7bb7b3c6f10bbe9fb8c10a71106b9e786904b303f145b07359eada
+#   configs/tuning/grid.yaml  576d9f1c144f6b67b5de71e94b74ad410797a315ae2d40031009afd4b7d2b6c5
+#   configs/tuning/selected.yaml  8dbd99d5e001283800c6109710a6901a0756ca28e0ddb0f2b4f8f80edf2b1160
+#   griglia di scoring = coppie di tuning.yaml (D-41) x window_time_aggs, ordine di grid.yaml (tie_break);
+#   contiene le terne selezionate di selected.yaml (test, L2).
+# Costanti del generatore (src/tuning/official_plans.py):
+#   scenarios ['primary', 'test_context'], ts_aggs ['last', 'mean', 'max'] (D-42 (d))
+#   oracle true, pa ['static_pct', 'oracle'] (D-42 (d))
+#   static_pct [98.0, 99.0, 99.5], canonica 98.0 (D-42 (b), D-50)
+#   soglie mobili: livelli [99.0, 99.5] x n_past [720, 1440] per roll_quantile e roll_robust_z (D-42 (c))
+# Le soglie mobili si applicano solo con ts_agg last (D-24); nessun legacy_export (solo legacy2).
+scenarios: [primary, test_context]
+window_time_aggs: [last, mean]
+scorings:
+- {sensor_agg: mean, normalizer: none}
+- {sensor_agg: mean, normalizer: std}
+- {sensor_agg: max, normalizer: std}
+- {sensor_agg: top5, normalizer: std}
+- {sensor_agg: mean, normalizer: robust}
+- {sensor_agg: max, normalizer: robust}
+- {sensor_agg: top5, normalizer: robust}
+ts_aggs: [last, mean, max]
+thresholds:
+  static_pct: [98.0, 99.0, 99.5]
+  roll_quantile:
+  - {level: 99.0, n_past: 720}
+  - {level: 99.5, n_past: 720}
+  - {level: 99.0, n_past: 1440}
+  - {level: 99.5, n_past: 1440}
+  roll_robust_z:
+  - {level: 99.0, n_past: 720}
+  - {level: 99.5, n_past: 720}
+  - {level: 99.0, n_past: 1440}
+  - {level: 99.5, n_past: 1440}
+  oracle: true
+pa: [static_pct, oracle]
