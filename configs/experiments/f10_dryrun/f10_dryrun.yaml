@@ -1,0 +1,39 @@
+# GENERATO da scripts/make_dryrun_plans.py (F10 passo 8f): non modificare a mano, si rigenera.
+# PROVA GENERALE su macchine dev: SOLO TEMPI e funzionamento, MAI lettura delle metriche (regola della misura
+# dei tempi di F9, nota su D-42 del 2026-12-01). Store separato store_dryrun/ (mai store/ né store_official/).
+# Derivata da configs/experiments/official/official.yaml; differenze dichiarate: experiment.name, experiment.kind, experiment.seeds, data.machines, paths.store_root.
+# Macchine dev ['machine-1-7', 'machine-2-6'] (configs/dev_machines.yaml), seed [42, 43].
+# Piano di analisi: configs/analysis/official.yaml (ufficiale, così com'è).
+experiment:
+  name: f10_dryrun
+  kind: exploratory
+  seeds: [42, 43]
+paths: {store_root: store_dryrun}
+device: cpu
+data:
+  dataset: smd
+  data_dir: dataset
+  machines: [machine-1-7, machine-2-6]
+split:
+  mode: split3
+  fractions: [0.6, 0.2, 0.2]
+preprocessing: {scaler_type: minmax, min_range: 0.02, clip: null}
+windows: {window_size: 100, step: 1, train_step: 5}
+training: {max_epochs: 100, patience: 10, min_delta: 1.0e-06, learning_rate: 0.001, weight_decay: 1.0e-05, batch_size: 64}
+models:
+  pca: {n_components: 0.99, random_state: 42}
+  pca_pointwise: {n_components: 0.6}
+  conv_autoencoder:
+    channels: [16, 32]
+    latent_dim: 8
+  conv_autoencoder_untrained:
+    channels: [16, 32]
+    latent_dim: 8
+    score_batch_size: 64
+  lstm_autoencoder: {hidden_dim: 64, latent_dim: 4}
+  lstm_autoencoder_untrained: {hidden_dim: 64, latent_dim: 4, score_batch_size: 64}
+  lstm_forecaster: {hidden_dim: 48}
+  rolling_zscore: {top_k: 10, eps: 0.1}
+  input_norm: {}
+run_models: [pca, pca_pointwise, conv_autoencoder, conv_autoencoder_untrained, lstm_autoencoder, lstm_autoencoder_untrained,
+  lstm_forecaster, rolling_zscore, input_norm]

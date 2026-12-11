@@ -8,3 +8,5 @@ store_pilot/
 reports_local/
 # store dei run ufficiali di F10/F11 (nota del 2026-12-04 su D-09): lock e archiviazione separati dallo store esplorativo
 store_official/
+# store della prova generale di F10 (passo 8f): solo tempi e funzionamento, mai metriche
+store_dryrun/
