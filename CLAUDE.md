@@ -153,7 +153,9 @@ ufficiali scrivono nello store `store_official/` (`paths.store_root`, escluso da
 
 **Passo 8 di F10** (piano approvato il 2026-12-09, nota nella sezione F10 di `piano_operativo.md`): livelli e blocchi in
 D-42, altri parametri del piano statistico in D-78; un solo piano di analisi per i due esperimenti. Nei testi nuovi τ
-indica `min_range` e il τ-b di Kendall si scrive r_K (D-78).
+indica `min_range` e il τ-b di Kendall si scrive r_K (D-78). Il passo 8 è chiuso il 2026-12-11 (nota di chiusura nella
+sezione F10 di `piano_operativo.md`); la prova generale su 2 macchine dev (8f, solo tempi, mai metriche) scrive in
+`store_dryrun/` (escluso da git). Resta il passo 9 (congelamento, compreso il codice).
 
 **`kind: official` (passo 6 di F10, chiuso il 2026-12-04; note del 2026-12-04 su D-08, D-09, D-69, D-70, D-72, D-73).**
 `fit`, `analyze` e `stats` lo accettano **solo** con il registro dei file congelati `complete: true` e verificato

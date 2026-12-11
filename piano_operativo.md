@@ -1648,13 +1648,75 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
           - **8d**: prova completa fit → analyze → stats → report su dati sintetici, `kind: official`, in `tmp_path`, con
             piani prodotti dallo stesso generatore (struttura uguale; meno seed, serie brevi e `n_past` scalati,
             dichiarati);
-          - **8e**: documenti di chiusura del passo.
+          - **8e**: documenti di chiusura del passo. **Fatto (2026-12-11):** nota di chiusura del passo 8 sotto la nota
+            di chiusura del passo 7.
             - **Promemoria per la nota di chiusura (2026-12-11):** legenda nome del blocco → modelli, fattori, metrica;
               test di 8c scritto prima del generatore ma eseguito solo dopo; forma delle uscite di 8b; `_classify` (anche
               debito di F12); validatore scritto poco prima dei suoi test; condizione di F11 «repository non spostato in
               una cartella con percorso più lungo» (percorso più lungo delle uscite di `stats` 207/250 caratteri dalla
               radice attuale, `MAX_STATS_PATH_CHARS`); `tests/test_f10_official_trial.py` (8d, circa 18 min) nella suite
               predefinita fino a F11, da togliere in F12.
+          - **8f** (aggiunto il 2026-12-10, proposta approvata dall'utente): prova generale fit → analyze → stats →
+            report su 2 macchine dev con i piani dello stesso generatore, **solo funzionamento e tempi, mai metriche**
+            (regola della misura dei tempi di F9, nota su D-42 del 2026-12-01).
+            - **File** (`d7d6d4a`): `scripts/make_dryrun_plans.py [--check]` genera
+              `configs/experiments/f10_dryrun/f10_dryrun.yaml` e `f10_dryrun_tau0.yaml` e `configs/stats/f10_dryrun.yaml`
+              dalle config e dal piano statistico ufficiali; piano di analisi `configs/analysis/official.yaml` usato
+              così com'è. Differenze dichiarate rispetto a F11, uniche ammesse dal test
+              (`tests/test_f10_dryrun_plans.py`): `kind: exploratory`, macchine machine-1-7 e machine-2-6 (dev,
+              verificate su `configs/dev_machines.yaml`; machine-2-6 è la macchina più lunga delle 28), seed [42, 43],
+              `paths.store_root` `store_dryrun` (escluso da git), nomi degli esperimenti; nel piano statistico `stats`,
+              `inputs`, `machine_role: dev` e `rq2`, `rq3` nulli (obbligatori con le dev, D-76). Struttura, livelli e
+              `n_past` {720; 1440} reali. Lettura dei tempi: `scripts/f10_dryrun_timings.py`, che legge solo colonne di
+              chiave (il suo test fallisce se carica una colonna di valori) e di `stats.json` solo lo stato delle RQ.
+            - **Fatto (2026-12-11):** run lanciati dall'utente sul commit `3895cf9` (commit fuori da F10: tre script di
+              figure del capitolo 3 e i loro test, nessuna modifica a `src/`, `configs/` o `docs/decisioni.md`), albero
+              pulito (`dirty` falso), uno alla volta; tutti gli stadi con codice 0; 56 fit `complete`, nessun fit
+              fallito; nessun livello mancante nelle tabelle `free` (11.640 righe per esperimento) e `thr` (100.036);
+              `stats` con rq1a, rq1b, rq4 `computed` e rq2, rq3 `skipped` (attesi con le dev), 182 file; report scritto.
+              **Solo tempi, mai risultati:** nessuna tabella di metriche, nessun file del report e nessuna uscita di
+              `stats` aperti (uscita della CLI rediretta su file non letto).
+
+              | stadio | `f10_dryrun` (τ = 0,02) | `f10_dryrun_tau0` (τ = 0) |
+              |---|---|---|
+              | fit, `Measure-Command` (registro) | 2432,1 s (2419,2) | 2063,4 s (2052,1) |
+              | di cui addestramento dei modelli con seed (Conv-AE, LSTM-AE, previsione) | 2236,5 s | 1869,5 s |
+              | di cui fit deterministici (`pca`, `pca_pointwise`) | 18,5 s | 19,9 s |
+              | resto del run (residui, scoring, scrittura, letture) | 177,1 s | 174,0 s |
+              | analyze, `Measure-Command` (registro) | 457,2 s (445,3) | 349,1 s (340,0) |
+
+              `stats` (un solo run per i due esperimenti): 92,8 s con `Measure-Command`, 36,8 s nel registro; report non
+              misurato (8d: 12 s). Secondi per epoca (mediana): Conv-AE 0,46 e 0,56, LSTM-AE 3,62 e 3,68, previsione
+              2,38 e 1,78 a parità di epoche di stop (72–100): probabile carico sul PC durante il primo fit (ipotesi
+              dell'utente, non verificata); anche `analyze` del primo esperimento è più lento del 31%.
+            - **Stima di F11 (stimatore a rapporto di F9, fit × punti):** punti dalle righe di `docs/smd_lunghezze.md`
+              (nessuna label): train Σ 2 dev 52.440, Σ 22 eval 546.386 (rapporto 10,419; con cal + test, 62.928 e
+              655.676, lo stesso rapporto). Fattori: addestramento dei modelli con seed × 10,419 × 5/2 = 26,05;
+              deterministici × 10,419; resto del run e `analyze` × 10,419 × 29/14 = 21,58 (fit per macchina 4 + 5 × 5
+              contro 4 + 5 × 2). Intervallo: basso = tassi del secondo esperimento, alto = tassi del primo, applicati a
+              ciascun esperimento di F11.
+
+              | | fit | analyze | totale per esperimento |
+              |---|---|---|---|
+              | `official`, basso – alto | 14,63 – 17,30 h | 2,09 – 2,74 h | 16,7 – 20,0 h |
+              | `official_tau0`, basso – alto | 14,63 – 17,30 h | 2,09 – 2,74 h | 16,7 – 20,0 h |
+
+              `stats` (una volta): 0,26 – 0,71 h (basso: 8d, 310 s con rq2 e rq3 su 15 macchine e 2 seed, × righe
+              22 × 29 / (15 × 14); alto: questa prova × 22 × 29 / (2 × 14), più rq2 e rq3 di 8d × 22/15). **Totale F11:
+              33,7 – 40,8 h; con il 10% di margine 37,1 – 44,9 h; con il 25% 42,1 – 51,0 h.** Report escluso (minuti).
+              Stima puntuale con i tassi del proprio esperimento: `official` 20,0 h, `official_tau0` 16,7 h.
+            - **Ipotesi:** epoche di stop sulle eval distribuite come sulle 2 dev (37–100; se tutti i fit addestrati
+              arrivano a 100 epoche la stima del fit cresce, non quantificato qui); secondi per epoca proporzionali ai
+              punti di fit; resto del run proporzionale a fit × punti come in F9 (con il fattore 5/2 anche per il resto:
+              +0,2 h per esperimento); deterministici una volta; AE non addestrati senza addestramento, con il loro resto
+              del run; τ e carico confusi tra i due esperimenti, da qui un solo intervallo per entrambi; `stats` poco
+              determinata (la prova non calcola rq2 e rq3; costo sublineare nelle righe: 8d ha 7,5 volte le righe di
+              questa prova in 3,3 volte il tempo); una sola misura per esperimento, rumore non stimato; condizioni di F9
+              (un run alla volta, nessun altro carico, nessuna variabile `*_NUM_THREADS`).
+            - **Confronto con le stime precedenti:** il fit (14,6–17,3 h) sta tra la stima di F9 con la correzione
+              × 1,25 (11,57 h) e il tetto a 100 epoche (15,47–19,33 h); `analyze` (2,1–2,7 h) supera la stima di F9
+              (1,49 h con k = 8) per i livelli di D-42 e per VUS-PR, aggiunto dopo la misura di F9. Nessuna regola di
+              decisione dipende da questa stima (opzione C del passo 6 di F9).
         - **Fatto verificato (blocco N):** lo scaler cambia i punteggi di `rolling_zscore` solo per i sensori con range
           su fit < τ, attraverso il pavimento `eps` in unità scalate: effetto non nullo per costruzione ma limitato (D-42).
         - **Non decisi qui** (restano punti aperti del passo 9): congelamento del codice (punto (a)), conferma che nessuna
@@ -1755,6 +1817,56 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
         `official`, che controlla solo il `config_sha256` della config risolta. Collegato al punto aperto (a) del
         passo 9;
       - con τ = 0 sono attesi più casi di D-44 in `official_tau0` (rischio già elencato sotto).
+  - **Nota di chiusura del passo 8 (2026-12-11; piano approvato il 2026-12-09, D-42 e D-78):** passo completato in
+    sottopassi, ciascuno rivisto e approvato dall'utente.
+    - **Commit:** 8a `fee0d43` (con la nota di rimando su D-07, `9feae41`); 8b `27d8893` (`STATS_CODE_VERSION` 6 → 7) e
+      `77592a5` (`REPORT_CODE_VERSION` 2 → 3); 8c `5ef1752`; 8d `5b5086b`; 8d-bis `bf75b40` (`REPORT_CODE_VERSION` 3 → 4,
+      `STATS_CODE_VERSION` 7 → 8); 8f `d7d6d4a` (file della prova generale; tempi e stima nella nota di 8f); 8e: solo
+      documenti (questa nota, la nota di 8f, le note in F11 e F12, la correzione in `docs/f8_protocol_switch.md` §3).
+      `ANALYSIS_CODE_VERSION` (4) e `FIT_CODE_VERSION` (1) invariate in tutto il passo.
+    - **Legenda dei blocchi** (nome = `<rq>_<blocco>_<metrica>`; riferimento dei Δ `pca`, c0 = scoring selezionato in
+      `selected.yaml`, livello `tau_reference` per r_K):
+      - RQ1a **A** (`a_ap_norm`, `a_roc_auc`, `a_vus_pr` su `free`; `a_f1` su `thr`): `pca`, Conv-AE, LSTM-AE,
+        `rolling_zscore`, `input_norm` con lo scoring c0; fattori `ts_agg` {`last`, `mean`, `max`} × `scenario`
+        {`primary`, `test_context`}; in `a_f1` anche soglia {`static_pct` 98,0, oracolo} × PA {no, sì};
+      - RQ1a **B** (`b_*`, stesse 4 metriche): come A più la previsione (`lstm_forecaster`), con `ts_agg` solo `last`
+        (livelli in D-42);
+      - RQ1b **B1** (`b1_ap_norm`, `b1_f1`): `pca`, Conv-AE, LSTM-AE, `input_norm`; fattori scoring = griglia di D-41
+        × `window_time_agg` {`last`, `mean`} (14 terne) × `preproc` {τ = 0,02, τ = 0}; in `b1_f1` anche le 11 soglie
+        (3 statiche, 8 mobili);
+      - RQ1b **B2** (`b2_*`): come B1 più la previsione, con il solo `window_time_agg` `last` (7 terne);
+      - RQ1b **N** (`n_ap_norm`, `n_f1`): solo `rolling_zscore` (nessuno scoring da variare), fattore `preproc` (in
+        `n_f1` anche le 11 soglie); nessun riferimento dei Δ né r_K;
+      - concordanza tra metriche (D-78): tabelle `concordance_*` su RQ1a, r_K e inversioni rispetto a `pca`, a c0.
+    - **Forma delle uscite di 8b (rimandata da D-78 a 8b, approvata):** tabelle della concordanza chiamate
+      `concordance_*`, senza prefisso `rq1a_`, per non generare la figura automatica di r_K; nel report i valori di δ
+      di `rq2.delta_sensitivity` stanno in righe della stessa tabella, perché nelle intestazioni i numeri non
+      verrebbero localizzati. Regole in più rispetto a D-78, approvate: lista dei δ ordinata nella forma canonica e
+      diversa da `rq2.delta`; al più una tra `ap`, `ap_norm`, `ap_over_p` nella concordanza; solo metriche «più alto è
+      meglio».
+    - **Scostamenti dichiarati dall'ordine «test prima»:** in 8b il codice del validatore è stato scritto poco prima
+      dei suoi test (per il resto test prima del codice); in 8c il test statico (`tests/test_f10_official_plans.py`) è
+      stato scritto prima del generatore ma eseguito per la prima volta solo dopo averlo scritto, quindi senza
+      l'esecuzione che lo mostrasse fallire prima del codice.
+    - **Uso di una funzione privata:** `src/stats/concordance.py` usa `ranking._classify`, la stessa regola delle
+      inversioni di RQ1a, invece di duplicarla; debito per F12 (nota in F12).
+    - **8d-bis:** letture CSV con tipi espliciti per ogni colonna dello schema delle tabelle di analisi
+      (`table_schema.read_dtypes`) e lettura non a pezzi nel report (`source._table`, `low_memory=False`); test
+      `tests/test_csv_chunked_reads.py` su tabelle abbastanza grandi da attivare la lettura a pezzi. Aumento di
+      `STATS_CODE_VERSION` deciso dall'utente perché `fits.nonfinite_loss` entra nelle esclusioni di D-44: con tipi
+      misti la correzione può cambiare le esclusioni su dati veri. Verificato: nessuna statistica pubblicata prima ne è
+      toccata (21 tabelle `fits` di `store/` ≤ 114 righe, nessun fit fallito, letture vecchia e nuova uguali; la
+      mescolanza dei tipi richiede decine di migliaia di righe, F11 ne avrà 638 per esperimento).
+    - **8f:** prova generale su 2 macchine dev, solo tempi (nota di 8f); stima di F11 33,7–40,8 h per i due esperimenti
+      (nota in F11).
+    - **Condizioni per F11:** repository non spostato in una cartella con percorso più lungo (percorso più lungo delle
+      uscite di `stats` 207/250 caratteri dalla radice attuale, `MAX_STATS_PATH_CHARS`); `tests/test_f10_official_trial.py`
+      (8d, circa 18 min) resta nella suite predefinita fino a F11 come unica prova da capo a fondo dei piani, e si
+      toglie in F12.
+    - **Test:** suite al commit di 8f 4270 superati, 3 saltati, 1 avviso noto (`scripts/fig_smd_example.py`); dopo
+      `3895cf9` (fuori da F10) eseguiti solo i test nuovi delle figure.
+    - **Restano per il passo 9:** congelamento del codice con hash indipendenti dai fine riga (decisione (a)), test
+      `real_data` per C15 (decisione (c)), i tre commit di congelamento e `complete: true` all'ultimo.
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
     nella covarianza; thread registrati in `run.json`; superato dallo scostamento del passo 3); golden di F6, F7 e del report da rigenerare in passi separati,
@@ -1777,6 +1889,11 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   D-42), in serie: circa 26,1 h con k = 8 coppie mobili e fit × 1,25 (28,4 h con il 10% di margine sul fit), più il
   costo di VUS-PR in `analyze` (passo 1 di F10); circa 13,8 GB di fit. Il costo delle soglie mobili è circa 0,125 h per
   coppia e per esperimento.
+- **Nota (2026-12-11, passo 8f di F10):** stima aggiornata dalla prova generale su 2 macchine dev con i piani reali
+  (dettagli e ipotesi nella nota di 8f): per esperimento fit 14,6–17,3 h e `analyze` 2,1–2,7 h; `stats` 0,3–0,7 h una
+  volta; totale dei due esperimenti 33,7–40,8 h (37,1–44,9 h con il 10% di margine, 42,1–51,0 h con il 25%).
+- **Condizione di lancio (2026-12-11, da F10 passo 8e):** repository non spostato in una cartella con percorso più lungo
+  di quello attuale (percorso più lungo delle uscite di `stats` 207/250 caratteri, `MAX_STATS_PATH_CHARS`).
 - **Completata quando:** IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 sono generati dal piano congelato e da un commit noto; il registro è aggiornato.
 - **Rischi:** un fit fallito si gestisce secondo la regola di esclusione congelata, non decidendo dopo.
 - **Impatto sui risultati:** sono i risultati.
@@ -1795,6 +1912,18 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   vuota (`TableSchemaError: thr.seed: atteso intero, trovato object`, verificato su dati sintetici il 2026-11-27). Da
   risolvere qui: `analyze` accetta una `thr` vuota, oppure il validatore rifiuta il piano. Per ora
   `configs/analysis/tuning.yaml` usa `static_pct` [98] (nota del passo 2 di F9).
+- **Note (2026-12-11, da F10 passo 8e):**
+  - togliere dalla suite predefinita `tests/test_f10_official_trial.py` (prova completa di 8d, circa 18 min), che resta
+    fino a F11 come unica verifica da capo a fondo dei piani congelati (per esempio con il marcatore `slow` escluso di
+    default);
+  - `src/stats/concordance.py` (8b) usa la funzione privata `src/stats/ranking.py::_classify` (stessa regola delle
+    inversioni di RQ1a): renderla pubblica o spostarla in un modulo comune, comportamento invariato;
+  - il controllo del ruolo dev prima di aprire le label è ricopiato nei tre script di figure del capitolo 3
+    (`scripts/fig_smd_files_excerpt.py`, `fig_smd_heatmap.py`, `fig_smd_dev_events.py`, commit `3895cf9`) e in
+    `scripts/fig_smd_example.py`: da riunire in una funzione comune con un solo test;
+  - le cartelle e gli script della prova generale (`store_dryrun/`, `configs/experiments/f10_dryrun/`,
+    `configs/stats/f10_dryrun.yaml`, `scripts/make_dryrun_plans.py`, `scripts/f10_dryrun_timings.py`) si archiviano o
+    si tolgono insieme alla prova.
 
 ---
 

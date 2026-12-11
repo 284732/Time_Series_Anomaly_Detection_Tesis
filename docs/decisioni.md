@@ -2241,6 +2241,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   blocchi (a)–(g) approvati come proposti; precisazioni dell'utente su `n_past`, macchine di valutazione e blocco N).
 - **Collegamenti:** D-07, D-20, D-24, D-25, D-30, D-32, D-33, D-37, D-40, D-41, D-44, D-50, D-60, D-69, D-73, D-74, D-78.
 - **Documenti:** piano F10 (passo 8, nota del 2026-12-09); `CLAUDE.md` §3.4. Piani ufficiali generati al passo 8 (8c).
+- **Nota (2026-12-11, F10 passo 8e, il testo sopra resta invariato; utente): costo di `analyze` aggiornato.** La stima
+  «circa 1,9 h per esperimento, da verificare» è aggiornata dalla prova generale 8f (2 macchine dev, piani reali, solo
+  tempi) a **2,1–2,7 h per esperimento** (stimatore a rapporto fit × punti; nota del passo 8f in `piano_operativo.md`).
+  Totale stimato di F11 per i due esperimenti (fit, `analyze`, `stats`): 33,7–40,8 h senza margine.
 
 ### D-78 · Parametri residui del piano statistico ufficiale — APPROVATA · 2026-12-09
 - **Problema:** il piano statistico ufficiale (`configs/stats/official.yaml`, D-73 P5) richiede parametri che nessuna

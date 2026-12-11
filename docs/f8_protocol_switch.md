@@ -173,9 +173,12 @@ Note ai controlli:
   | 1-1 | 28.281 | 8 | 0,0953 | 28.380 |
   | 1-7 | 23.499 | 13 | 0,1020 | 23.598 |
   | 2-6 | 28.545 | 8 | 0,0149 | 28.644 |
-  | 2-8 | 23.505 | 1 | 0,0069 | 23.604 |
+  | 2-8 | 23.505 | 1 | 0,0068 | 23.604 |
   | 3-11 | 28.498 | 3 | 0,0069 | 28.597 |
   | 3-8 | 28.506 | 6 | 0,0481 | 28.605 |
+
+  *(Correzione del 2026-12-11, F10 passo 8e: prevalenza di 2-8 0,0068 invece di 0,0069, refuso di arrotondamento;
+  161/23.505 = 0,0068496, coerente con il §7. Nessun altro valore cambia.)*
 
 - **Controllo 3:**
   - i fit saltati da V0 sono esattamente gli 8 `fit_key` di M1: `pca`, `pca_pointwise`, `conv_autoencoder` e
