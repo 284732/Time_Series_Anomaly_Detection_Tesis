@@ -60,8 +60,10 @@ def _read_bytes(p: Path) -> bytes:
 
 
 def _table(data: bytes) -> pd.DataFrame:
+    """Lettura in un colpo solo (``low_memory=False``, passo 8d-bis di F10): i tipi si inferiscono sull'intera
+    colonna, mai a pezzi, quindi nessun tipo misto (es. ``delay_status`` testo in un pezzo e vuoto in un altro)."""
     return pd.read_csv(io.BytesIO(gzip.decompress(data)), float_precision="round_trip", keep_default_na=False,
-                       na_values=[""])
+                       na_values=[""], low_memory=False)
 
 
 def load_source(stats_dir) -> StatsSource:

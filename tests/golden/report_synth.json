@@ -9,9 +9,9 @@
   "scipy": "1.16.3"
  },
  "identity_outputs": {
-  "report.json (normalizzato)": "313aaaf74075c487054c6869ca0ba21996f66dd034b37d3d7619fa2f6aecaaf0",
-  "report.md": "cb7699a3d69b2b6ba810e8e5448ebac390de576f4cac094abf3158d70a0cfc34",
-  "report.tex": "4430aea9c464d1643c7a20d9a199023963f91f318c2a4e0e38cc3e17cede99cb",
+  "report.json (normalizzato)": "c0dbc4438edebad6494644a9fc60b3d2ad12570308773d310d901ea43a4ec462",
+  "report.md": "11c062ea1ad3aa3dcbe8ae829d24dcdba38d5fdca566b09d37f74c380d245f6d",
+  "report.tex": "b9137f824b7f9bc7e04739d11308be247076fffebaac2f5b2f8c9a34966a617d",
   "tables/concordance_inversions.csv": "a1b905d0345e27897f8e3cd38dd6abb8f0568d6f88c69a286d3b391ece6eba75",
   "tables/concordance_inversions.md": "eb9ca7cbd39bfb2cf6405a1aa6ad9eded22a3c89a6f582075aebc7e82eba42ed",
   "tables/concordance_inversions.tex": "1944a3908afc930921a0e86629d867d502837278f01b0851c2b4901425805120",
@@ -104,9 +104,9 @@
   "integ_scaler": 4
  },
  "outputs": {
-  "report.json (normalizzato)": "313aaaf74075c487054c6869ca0ba21996f66dd034b37d3d7619fa2f6aecaaf0",
-  "report.md": "67a9e46c5511fc4d12981b6c2ceb0f5a461b108168d2457c342f3b07cd47b96a",
-  "report.tex": "aa30895ce009b4d3bce9bb9b3741dac6540be2a53d0c1943fed8bde34c0eb06d",
+  "report.json (normalizzato)": "c0dbc4438edebad6494644a9fc60b3d2ad12570308773d310d901ea43a4ec462",
+  "report.md": "2442a91bf18a5536d84ba99792a7b8867bab1c4dff86bfd2c8a59975d39a8c31",
+  "report.tex": "35338d5d5ca582dc6ed0f6b67e4bc3bac0c90a2eba1e60f651ad880f0aec3344",
   "tables/concordance_inversions.csv": "a1b905d0345e27897f8e3cd38dd6abb8f0568d6f88c69a286d3b391ece6eba75",
   "tables/concordance_inversions.md": "eb9ca7cbd39bfb2cf6405a1aa6ad9eded22a3c89a6f582075aebc7e82eba42ed",
   "tables/concordance_inversions.tex": "1944a3908afc930921a0e86629d867d502837278f01b0851c2b4901425805120",
@@ -194,12 +194,12 @@
   "tables/units.md": "357fe97e5d4846ccfe5744925a0437c1c2b9800d0e5c2b8376205f64ee460e77",
   "tables/units.tex": "95b3613e548243bcf71bf3c168605c05c2ff9b2496317b97dbfeeac8742d3aa8"
  },
- "report_code_version": 3,
+ "report_code_version": 4,
  "report_json_drop": [
   "stats_id",
   "stats_json_sha256",
   "stats_plan_sha256",
   "files"
  ],
- "stats_code_version": 7
+ "stats_code_version": 8
 }

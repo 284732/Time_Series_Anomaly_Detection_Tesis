@@ -35,7 +35,7 @@ import gzip
 import io
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple, Union
+from typing import Any, Dict, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -336,12 +336,17 @@ def to_csv_gz_bytes(df: pd.DataFrame, table: str) -> bytes:
     return buf.getvalue()
 
 
+def read_dtypes(table: str) -> Dict[str, Any]:
+    """Tipi di lettura espliciti per ogni colonna (passo 8d-bis di F10): nessuna colonna resta all'inferenza a
+    pezzi di pandas. I bool si leggono come testo e si convertono dopo ("True"/"False", vuoto = nullo)."""
+    return {c.name: (str if c.kind in ("str", "bool") else _dtype(c)) for c in _table(table)}
+
+
 def read_csv_gz(path: Union[str, Path], table: str) -> pd.DataFrame:
     cols = _table(table)
-    dtypes = {c.name: (str if c.kind == "str" else _dtype(c)) for c in cols if c.kind != "bool"}
     with open(path, "rb") as fh:
         data = gzip.decompress(fh.read())
-    df = pd.read_csv(io.BytesIO(data), dtype=dtypes, keep_default_na=False, na_values=[""],
+    df = pd.read_csv(io.BytesIO(data), dtype=read_dtypes(table), keep_default_na=False, na_values=[""],
                      float_precision="round_trip", encoding="utf-8")
     for c in cols:
         if c.kind == "bool":

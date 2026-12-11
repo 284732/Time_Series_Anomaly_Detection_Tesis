@@ -47,7 +47,7 @@
   "sensitivity/tables/rq4_fpr_terms.csv.gz": "ec7af7e74e9bc1782d2bb0ff7a6b2af7047c8abe026cac0c4cd38ff7738dcb6a",
   "sensitivity/tables/rq4_offset.csv.gz": "848c7969644e3a427d7b437d1a740fc8b7f003e2080fe862ba50385da44b649c",
   "sensitivity/tables/rq4_offset_summary.csv.gz": "5009e626c2ea81566e10992ffc4610142cb9bca0a624e83cc57ff03052fed2f0",
-  "stats.json (normalizzato)": "ccef1ed96edfea0cc54406e4d5f2db5f1b4d63b8fbaa16743914dedecbb924d5",
+  "stats.json (normalizzato)": "2b4a935fe6a7b1c8a377c022fa953c3b7a69a213761c10db7b29c0ea0549e537",
   "tables/concordance_inversions.csv.gz": "a1b905d0345e27897f8e3cd38dd6abb8f0568d6f88c69a286d3b391ece6eba75",
   "tables/concordance_mean_inversions.csv.gz": "d276a1d4511768891971b29cae3017c593c26f32f7ba55b8878557bd3b2806a5",
   "tables/concordance_tau.csv.gz": "ff2f61fe46cb2ea17b8786b2d96f9e8ade5b569d082bcfd65e5bafc04d0b42e2",
@@ -134,7 +134,7 @@
   "sensitivity/tables/rq4_fpr_terms.csv.gz": "e6330a32fa605f3f838c5c500b7ca93b0c166cb36ceec04f4b037071c4737a8a",
   "sensitivity/tables/rq4_offset.csv.gz": "df8acb56391dded6c3764ba8d23d9c0a2d1666c7aa501d448fcecba3a810a576",
   "sensitivity/tables/rq4_offset_summary.csv.gz": "11dea09ca5cb8d358d2920d1207e5b2bac1765bdceda44fb0358708bc51e5e50",
-  "stats.json (normalizzato)": "35ec02e978275d2eca012b837ca77374dbb09962a156cc7855ff12773b210659",
+  "stats.json (normalizzato)": "f9f270661789fad460cac2da87db0fc7bec266e25d93031771a4cc1791b41b4c",
   "tables/concordance_inversions.csv.gz": "6c2b8eece9f985fb3540e03837f3eec27ab9744b0670dacc450ee74a83145ee2",
   "tables/concordance_mean_inversions.csv.gz": "b68d77d319397dfd12b5a23e61812b1af64f9dbd5158aab55fcae47f924b4d31",
   "tables/concordance_tau.csv.gz": "eb4c4d1ab9d5ee4340697c114cf9a6f63475d12e10379b92f92c77b881ef7d4b",
@@ -193,5 +193,5 @@
    "components"
   ]
  },
- "stats_code_version": 7
+ "stats_code_version": 8
 }

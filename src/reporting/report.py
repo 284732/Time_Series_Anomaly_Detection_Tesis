@@ -29,10 +29,12 @@ from src.reporting import tables as tb
 from src.reporting.source import ReportInputError, StatsSource, load_source
 
 REPORT_FORMAT = 1
-REPORT_CODE_VERSION = 3          # 2: F10 passo 5 (D-43, nota su D-73): esclusi per descrittore non definito in RQ3,
+REPORT_CODE_VERSION = 4          # 2: F10 passo 5 (D-43, nota su D-73): esclusi per descrittore non definito in RQ3,
                                  # c0 per modello nel testo dei blocchi, valori nulli tolti dalle figure di RQ3;
                                  # 3: F10 passo 8b (D-78): sezioni della sensibilità di δ e della concordanza tra
-                                 # metriche, solo se le tabelle sono pubblicate (solo aggiunte)
+                                 # metriche, solo se le tabelle sono pubblicate (solo aggiunte);
+                                 # 4: F10 passo 8d-bis: tabelle di stats lette in un colpo solo (low_memory=False),
+                                 # nessun tipo misto né DtypeWarning sulle tabelle grandi (stessi valori)
 REPORT_JSON = "report.json"
 SHA_PREFIX = 12
 NOT_REQUESTED = "Non richiesta dal piano statistico."
