@@ -25,6 +25,8 @@ from src.utils import analysis_plan as ap
 from src.utils import config as cfgmod
 from src.utils import frozen
 from tests import test_f7_plan as tp
+from tests.fixtures.code_freeze import add_code, code_block
+from tests.fixtures.git_repo import make_repo
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC_EXPERIMENT = ROOT / "configs" / "experiments" / "tuning" / "slot_1.yaml"
@@ -67,7 +69,7 @@ def _hashes(root: Path) -> dict:
 
 def _registry(root: Path, complete: bool = True) -> dict:
     h = _hashes(root)
-    return {"format": 1, "complete": complete,
+    return {"format": 2, "complete": complete, "code": code_block(root),
             "experiments": [{"name": n, "config": EXP_CFG[n], "config_sha256": c, "analysis_plan": ANALYSIS,
                              "plan_sha256": p} for n, (c, p) in h.items()],
             "stats_plan": {"path": STATS,
@@ -77,8 +79,9 @@ def _registry(root: Path, complete: bool = True) -> dict:
 @pytest.fixture
 def repo(tmp_path):
     """Repository sintetico con i file congelati e un registro completo e coerente."""
-    root = tmp_path / "repo"
-    (root / "configs" / "models").mkdir(parents=True)
+    root = make_repo(tmp_path / "repo")
+    add_code(root)                               # impronta del codice in HEAD (passo 9a)
+    (root / "configs" / "models").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "configs" / "base.yaml", frozen.base_path(root))
     for f in (ROOT / "configs" / "models").glob("*.yaml"):
         shutil.copyfile(f, frozen.models_dir(root) / f.name)
@@ -98,6 +101,7 @@ def _set_registry(root: Path, data) -> None:
 def test_real_registry_is_valid_not_complete_and_consistent():
     reg = frozen.load_registry(ROOT)
     assert reg.complete is False
+    assert cfgmod.load_yaml_strict(frozen.registry_path(ROOT))["format"] == 2      # passo 9a
     frozen.verify_files(ROOT, reg)                       # voci non nulle coerenti con i file (vuoto al passo 6)
     with pytest.raises(frozen.FrozenError, match="non completo"):
         frozen.verify(ROOT)
@@ -135,7 +139,7 @@ def test_incomplete_registry_is_refused(repo):
 
 
 def test_empty_registry_written_at_step_6_parses():
-    reg = frozen.parse_registry({"format": 1, "complete": False, "experiments": [], "stats_plan": None})
+    reg = frozen.parse_registry({"format": 2, "complete": False, "code": None, "experiments": [], "stats_plan": None})
     assert reg.experiments == () and reg.stats_plan is None
 
 
@@ -156,7 +160,8 @@ _DEL = object()
 MALFORMED = {
     "unknown_top_key": _mut(("extra",), 1),
     "missing_top_key": _mut(("stats_plan",), _DEL),
-    "format_2": _mut(("format",), 2),
+    "format_1": _mut(("format",), 1),
+    "format_3": _mut(("format",), 3),
     "format_bool": _mut(("format",), True),
     "complete_str": _mut(("complete",), "true"),
     "experiments_not_list": _mut(("experiments",), {}),
@@ -204,7 +209,8 @@ def test_malformed_registry_is_refused(repo, case):
 
 def test_registry_with_duplicate_yaml_key_or_not_a_mapping_is_refused(repo):
     path = frozen.registry_path(repo)
-    path.write_text("format: 1\nformat: 1\ncomplete: true\nexperiments: []\nstats_plan: null\n", encoding="utf-8")
+    path.write_text("format: 2\nformat: 2\ncomplete: true\ncode: null\nexperiments: []\nstats_plan: null\n",
+                    encoding="utf-8")
     with pytest.raises(frozen.FrozenError, match="duplicata"):
         frozen.verify(repo)
     path.write_text("- 1\n", encoding="utf-8")

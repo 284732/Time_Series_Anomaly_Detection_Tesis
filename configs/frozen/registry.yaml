@@ -2,7 +2,10 @@
 # Ogni stadio kind: official (fit, analyze, stats) si rifiuta se questo file manca, se complete non è true o se un
 # hash non coincide. Le voci si scrivono al passo 9 di F10, nell'ordine config → piano di analisi → piano statistico;
 # complete: true solo all'ultimo commit. Il registro non entra in nessun hash.
-format: 1
+# Formato 2 (passo 9a): blocco code = impronta del codice (albero git di HEAD:src e blob dei file di
+# frozen.CODE_FILES), scritto con le config al primo commit di congelamento (9c); obbligatorio con complete: true.
+format: 2
 complete: false
+code: null
 experiments: []
 stats_plan: null

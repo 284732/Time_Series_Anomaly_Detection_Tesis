@@ -32,6 +32,11 @@ def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess:
                           env=env, timeout=30)
 
 
+def git_command(repo_root: Union[str, Path], *args: str) -> subprocess.CompletedProcess:
+    """Comando git in ``repo_root`` con lo stesso ambiente di ``git_state`` (impronta del codice, passo 9a di F10)."""
+    return _git(Path(repo_root), *args)
+
+
 def git_state(repo_root: Union[str, Path]) -> Dict[str, Any]:
     """
     Stato git di ``repo_root``, che deve essere la radice del repository (non una sottocartella:

@@ -221,7 +221,7 @@ def check_registry_unchanged(root):
     reg = frozen.load_registry(root)
     assert reg.complete is False and reg.experiments == () and reg.stats_plan is None
     raw = load_yaml_strict(frozen.registry_path(root))
-    assert raw == {"format": 1, "complete": False, "experiments": [], "stats_plan": None}
+    assert raw == {"format": 2, "complete": False, "code": None, "experiments": [], "stats_plan": None}
 
 
 # ------------------------------------------------------------------ 1. file = uscita del generatore

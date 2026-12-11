@@ -3,8 +3,13 @@ Registro dei file congelati di F10 (nota del 2026-12-02 su D-09, C5; piano F10, 
 
 File versionato ``configs/frozen/registry.yaml`` (relativo a ``repo_root``), chiavi chiuse::
 
-    format: 1
+    format: 2
     complete: false                 # true solo all'ultimo commit di F10 (passo 9)
+    code:                           # impronta del codice (passo 9a); null finché non si congela, obbligatoria con
+      src_tree: <id git>            #   complete: true. Albero git di HEAD:src
+      files:                        #   id git dei blob di HEAD, esattamente i file di CODE_FILES
+        configs/tuning/selected.yaml: <id git>
+        ...
     experiments:                    # un elemento per esperimento ufficiale, nomi unici
       - name: official
         config: configs/experiments/official/official.yaml
@@ -21,6 +26,13 @@ nullo richiede tutti i piani di analisi; ``complete: true`` richiede ``stats_pla
 «Hash del file» = hash canonico della forma risolta, lo stesso di D-73 P6: ``config_sha256`` (``base.yaml``,
 ``models/*.yaml`` ed esperimento uniti), ``plan_sha256``, ``stats_plan_sha256``.
 
+Impronta del codice (passo 9a, decisione (a) del passo 9 del 2026-12-10; decisioni dell'utente del 2026-12-11):
+albero git di ``HEAD:src`` (il punto d'ingresso dei comandi, ``src/cli.py``, è dentro ``src/``) e blob di ``HEAD`` dei
+file di ``CODE_FILES``. Gli id git si calcolano sull'oggetto del repository, quindi non dipendono dai fine riga della
+copia di lavoro (``core.autocrlf``). Perché descrivano la copia di lavoro, ``verify`` richiede anche nessuna modifica,
+tracciata o no, sotto ``src/`` e nei file elencati, e nessun file ignorato sotto ``src/`` fuori da ``__pycache__/`` (un
+modulo ignorato verrebbe importato senza comparire in ``git status``).
+
 Una sola radice (revisione di 6a, utente, 2026-12-03): registro, file registrati, ``configs/base.yaml`` e
 ``configs/models`` si risolvono tutti da ``repo_root`` (``load_experiment`` di questo modulo), sia in ``verify`` sia
 nei controlli propri degli stadi, che ricaricano il file registrato e lo confrontano anche con l'oggetto in uso.
@@ -34,6 +46,7 @@ statistica lo importa). Gli errori sono ``FrozenError`` (sottoclasse di ``Config
 
 import os
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Dict, Mapping, Optional, Tuple, Union
@@ -43,12 +56,19 @@ from src.utils import config as cfgmod
 from src.utils.schema import ConfigError, is_path_name
 
 REGISTRY_RELPATH = "configs/frozen/registry.yaml"
-REGISTRY_FORMAT = 1
+REGISTRY_FORMAT = 2                       # 2: blocco code (passo 9a)
 OFFICIAL = "official"
-TOP_KEYS = ("format", "complete", "experiments", "stats_plan")
+TOP_KEYS = ("format", "complete", "code", "experiments", "stats_plan")
+CODE_KEYS = ("src_tree", "files")
+CODE_TREE = "src"
+# file fuori da src/ che entrano nell'impronta (decisione (a) del passo 9; utente, 2026-12-11)
+CODE_FILES = ("configs/analysis/tuning.yaml", "configs/datasets/smd.yaml", "configs/dev_machines.yaml",
+              "configs/tuning/grid.yaml", "configs/tuning/selected.yaml", "requirements-lock.txt")
+IGNORED_ALLOWED_DIR = "__pycache__"
 EXPERIMENT_KEYS = ("name", "config", "config_sha256", "analysis_plan", "plan_sha256")
 STATS_PLAN_KEYS = ("path", "stats_plan_sha256")
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
+_GIT_ID_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")      # SHA-1 o SHA-256 di git
 
 
 class FrozenError(ConfigError):
@@ -76,10 +96,20 @@ class FrozenStatsPlan:
 
 
 @dataclass(frozen=True)
+class FrozenCode:
+    src_tree: str
+    files: Tuple[Tuple[str, str], ...]        # (percorso, id git) nell'ordine di CODE_FILES
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {"src_tree": self.src_tree, "files": dict(self.files)}
+
+
+@dataclass(frozen=True)
 class FrozenRegistry:
     complete: bool
     experiments: Tuple[FrozenExperiment, ...]
     stats_plan: Optional[FrozenStatsPlan]
+    code: Optional[FrozenCode] = None
 
     def experiment(self, name: str) -> FrozenExperiment:
         for e in self.experiments:
@@ -114,6 +144,26 @@ def _relpath(v: Any, where: str) -> str:
     if pp.is_absolute() or pw.is_absolute() or pw.anchor or ".." in pp.parts or str(pp) != v or v.endswith("/"):
         raise FrozenError(f"{where}: atteso un percorso relativo normalizzato dentro il repository, trovato {v!r}")
     return v
+
+
+def _git_id(v: Any, where: str) -> str:
+    if not isinstance(v, str) or _GIT_ID_RE.fullmatch(v) is None:
+        raise FrozenError(f"{where}: atteso un id git (40 o 64 cifre esadecimali minuscole), trovato {v!r}")
+    return v
+
+
+def _code(d: Any, where: str) -> FrozenCode:
+    d = _keys(d, where, CODE_KEYS)
+    files = d["files"]
+    if not isinstance(files, Mapping):
+        raise FrozenError(f"{where}.files: attesa una mappa percorso → id git, trovato {type(files).__name__}")
+    missing = [f for f in CODE_FILES if f not in files]
+    unknown = sorted(str(f) for f in files if f not in CODE_FILES)
+    if missing or unknown:
+        raise FrozenError(f"{where}.files: file mancanti {missing}, sconosciuti {unknown} (ammessi esattamente "
+                          f"{list(CODE_FILES)})")
+    return FrozenCode(src_tree=_git_id(d["src_tree"], f"{where}.src_tree"),
+                      files=tuple((f, _git_id(files[f], f"{where}.files[{f}]")) for f in CODE_FILES))
 
 
 def _experiment(d: Any, where: str) -> FrozenExperiment:
@@ -159,13 +209,16 @@ def parse_registry(raw: Any) -> FrozenRegistry:
                               f"plan_sha256: {missing}; ordine config → piano di analisi → piano statistico)")
     if d["complete"] and stats_plan is None:
         raise FrozenError(f"{where}: complete: true richiede stats_plan e tutti gli esperimenti con il loro piano")
+    code = None if d["code"] is None else _code(d["code"], f"{where}.code")
+    if d["complete"] and code is None:
+        raise FrozenError(f"{where}: complete: true richiede il blocco code (impronta del codice, passo 9a)")
     # un file ha un solo ruolo; lo stesso piano di analisi può servire più esperimenti
     roles = [{e.config for e in exps}, {e.analysis_plan for e in exps if e.analysis_plan is not None},
              {stats_plan.path} if stats_plan is not None else set()]
     dup = sorted(set.union(*(a & b for i, a in enumerate(roles) for b in roles[i + 1:])))
     if dup:
         raise FrozenError(f"{where}: lo stesso file registrato con più ruoli {dup}")
-    return FrozenRegistry(complete=d["complete"], experiments=exps, stats_plan=stats_plan)
+    return FrozenRegistry(complete=d["complete"], experiments=exps, stats_plan=stats_plan, code=code)
 
 
 # ---------------------------------------------------------------- lettura e verifica dei file
@@ -255,6 +308,8 @@ def verify_files(repo_root: Union[str, Path], reg: FrozenRegistry) -> None:
             if declared != registered:
                 failures.append(f"{s.path}: inputs {declared} diversi dagli esperimenti registrati {registered} "
                                 "(D-73 P6)")
+    if reg.code is not None:
+        failures.extend(code_differences(root, reg.code))
     if failures:
         raise FrozenError("registro dei file congelati incoerente con i file:\n  " + "\n  ".join(failures))
 
@@ -267,7 +322,86 @@ def verify(repo_root: Union[str, Path]) -> FrozenRegistry:
         raise FrozenError(f"registro dei file congelati non completo ({registry_path(repo_root)}: complete: false): "
                           "kind: official parte solo dopo il congelamento di F10 (nota su D-09, C5)")
     verify_files(repo_root, reg)
+    dirty = code_worktree_problems(repo_root)
+    if dirty:
+        raise FrozenError("codice congelato diverso dalla copia di lavoro (passo 9a):\n  " + "\n  ".join(dirty))
     return reg
+
+
+# ---------------------------------------------------------------- impronta del codice (passo 9a)
+def _git_out(repo_root: Union[str, Path], *args: str) -> Tuple[bool, str]:
+    """(riuscito, stdout senza spazi finali, oppure stderr) di un comando git in ``repo_root``."""
+    from src.utils.provenance import git_command
+    try:
+        res = git_command(repo_root, *args)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"git non disponibile: {exc}"
+    return (True, res.stdout.strip()) if res.returncode == 0 else (False, res.stderr.strip())
+
+
+def _head_id(repo_root: Union[str, Path], rel: str, kind: str) -> str:
+    ok, out = _git_out(repo_root, "rev-parse", "--verify", "--quiet", f"HEAD:{rel}")
+    if ok and out:
+        ok_t, typ = _git_out(repo_root, "cat-file", "-t", out)
+        if ok_t and typ == kind:
+            return out
+    raise FrozenError(f"impronta del codice: {rel} assente da HEAD come {kind} in {repo_root}")
+
+
+def code_fingerprint(repo_root: Union[str, Path]) -> FrozenCode:
+    """Impronta del codice di ``HEAD`` in ``repo_root``: albero ``src`` e blob di ``CODE_FILES``. Errore se manca
+    un elemento o se ``repo_root`` non è un repository git."""
+    _check_git_root(repo_root)
+    return FrozenCode(src_tree=_head_id(repo_root, CODE_TREE, "tree"),
+                      files=tuple((f, _head_id(repo_root, f, "blob")) for f in CODE_FILES))
+
+
+def _check_git_root(repo_root: Union[str, Path]) -> None:
+    ok, top = _git_out(repo_root, "rev-parse", "--show-toplevel")
+    if not ok:
+        raise FrozenError(f"impronta del codice: {repo_root} non è un repository git ({top})")
+    if os.path.normcase(str(Path(top).resolve())) != os.path.normcase(str(Path(repo_root).resolve())):
+        raise FrozenError(f"impronta del codice: {repo_root} non è la radice del repository git ({top})")
+
+
+def code_differences(repo_root: Union[str, Path], code: FrozenCode) -> list:
+    """Differenze tra l'impronta registrata e quella di ``HEAD`` (lista vuota = uguali)."""
+    try:
+        now = code_fingerprint(repo_root)
+    except FrozenError as exc:
+        return [str(exc)]
+    out = []
+    if now.src_tree != code.src_tree:
+        out.append(f"code.src_tree: HEAD:{CODE_TREE} = {now.src_tree}, registrato {code.src_tree}")
+    for (f, reg_id), (_, now_id) in zip(code.files, now.files):
+        if reg_id != now_id:
+            out.append(f"code.files[{f}]: HEAD = {now_id}, registrato {reg_id}")
+    return out
+
+
+def _unquote(path: str) -> str:
+    return path[1:-1] if len(path) >= 2 and path[0] == path[-1] == '"' else path
+
+
+def code_worktree_problems(repo_root: Union[str, Path]) -> list:
+    """Righe che impediscono di identificare la copia di lavoro con l'impronta di ``HEAD``: modifiche tracciate o
+    file non tracciati sotto ``src/`` e nei ``CODE_FILES``; file ignorati sotto ``src/`` fuori da ``__pycache__/``."""
+    ok, out = _git_out(repo_root, "status", "--porcelain=v1", "--untracked-files=all", "--ignored", "--",
+                       CODE_TREE, *CODE_FILES)
+    if not ok:
+        return [f"git status non riuscito: {out}"]
+    problems = []
+    for line in out.splitlines():
+        if not line.strip():
+            continue
+        code, path = line[:2], _unquote(line[3:])
+        if code == "!!":
+            if IGNORED_ALLOWED_DIR in PurePosixPath(path).parts:
+                continue
+            problems.append(f"file ignorato sotto {CODE_TREE}/ fuori da {IGNORED_ALLOWED_DIR}/: {path}")
+        else:
+            problems.append(f"modifica non committata: {line}")
+    return problems
 
 
 # ---------------------------------------------------------------- controlli propri di ogni stadio
@@ -309,6 +443,7 @@ def check_stats_plan(reg: FrozenRegistry, plan, repo_root: Union[str, Path]) -> 
 def as_dict(reg: FrozenRegistry) -> Dict[str, Any]:
     """Forma YAML del registro (per i test e per scrivere le voci al congelamento)."""
     return {"format": REGISTRY_FORMAT, "complete": reg.complete,
+            "code": None if reg.code is None else reg.code.as_dict(),
             "experiments": [{"name": e.name, "config": e.config, "config_sha256": e.config_sha256,
                              "analysis_plan": e.analysis_plan, "plan_sha256": e.plan_sha256}
                             for e in reg.experiments],

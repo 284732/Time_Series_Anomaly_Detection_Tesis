@@ -24,6 +24,7 @@ from src.tuning import official_plans as op
 from src.utils import config as cfgmod
 from src.utils import frozen
 from tests.fixtures import official as of
+from tests.fixtures.code_freeze import add_code
 from tests.fixtures.git_repo import make_repo
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +115,7 @@ def trial_experiment(rel: str) -> Dict[str, Any]:
 def build_trial_repo(root: Path) -> Dict[str, Any]:
     """Repository official sintetico, registro ``complete: true``, albero pulito."""
     make_repo(root)
+    add_code(root)                               # impronta del codice in HEAD prima del registro (passo 9a)
     with open(root / ".gitignore", "a", encoding="utf-8") as fh:
         fh.write("synth/\nstore_official/\n")                      # come il .gitignore del repository
     frozen.base_path(root).parent.mkdir(parents=True, exist_ok=True)

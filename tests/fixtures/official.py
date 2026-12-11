@@ -23,6 +23,7 @@ from src.utils import frozen
 from tests import test_f7_plan as tp
 from tests.fixtures.datasets import SYNTH_DEV, SYNTH_EVAL, write_synth_dataset
 from tests.fixtures.f5 import synth_spec
+from tests.fixtures.code_freeze import add_code, code_block
 from tests.fixtures.git_repo import git, make_repo
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -141,7 +142,7 @@ def full_stats_plan(root: Path, registered: Dict[str, tuple]) -> dict:
 
 def registry(root: Path, complete: bool = True, reverse: bool = False) -> dict:
     items = list(config_hashes(root).items())
-    return {"format": 1, "complete": complete,
+    return {"format": 2, "complete": complete, "code": code_block(root),
             "experiments": [{"name": n, "config": EXP[n], "config_sha256": c, "analysis_plan": ANALYSIS,
                              "plan_sha256": p} for n, (c, p) in (items[::-1] if reverse else items)],
             "stats_plan": {"path": STATS,
@@ -174,6 +175,7 @@ def build_repo(root: Path, *, mutate: Optional[Callable[[dict], None]] = None,
     if full:
         exp_kw = dict({"run_models": FULL_MODELS, "step": 1}, **exp_kw)
     make_repo(root)
+    add_code(root)                               # impronta del codice in HEAD prima del registro (passo 9a)
     with open(root / ".gitignore", "a", encoding="utf-8") as fh:
         fh.write("synth/\n")
     (root / "configs" / "models").mkdir(parents=True)
