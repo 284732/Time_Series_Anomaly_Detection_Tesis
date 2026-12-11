@@ -1649,6 +1649,12 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
             piani prodotti dallo stesso generatore (struttura uguale; meno seed, serie brevi e `n_past` scalati,
             dichiarati);
           - **8e**: documenti di chiusura del passo.
+            - **Promemoria per la nota di chiusura (2026-12-11):** legenda nome del blocco → modelli, fattori, metrica;
+              test di 8c scritto prima del generatore ma eseguito solo dopo; forma delle uscite di 8b; `_classify` (anche
+              debito di F12); validatore scritto poco prima dei suoi test; condizione di F11 «repository non spostato in
+              una cartella con percorso più lungo» (percorso più lungo delle uscite di `stats` 207/250 caratteri dalla
+              radice attuale, `MAX_STATS_PATH_CHARS`); `tests/test_f10_official_trial.py` (8d, circa 18 min) nella suite
+              predefinita fino a F11, da togliere in F12.
         - **Fatto verificato (blocco N):** lo scaler cambia i punteggi di `rolling_zscore` solo per i sensori con range
           su fit < τ, attraverso il pavimento `eps` in unità scalate: effetto non nullo per costruzione ma limitato (D-42).
         - **Non decisi qui** (restano punti aperti del passo 9): congelamento del codice (punto (a)), conferma che nessuna
@@ -1670,6 +1676,16 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
           dati reali serve prima: la prova completa del passo 8 resta su dati sintetici in `tmp_path`.
         - (c) (aggiunto il 2026-12-09, dal passo 8) un test `real_data` che chiama `thresholds.check_history` sulle 22
           macchine di valutazione con il solo numero di righe (nessuna label), per verificare C15 prima del congelamento?
+      - **Decisioni sui punti aperti (utente, 2026-12-10, registrate con il commit di 8d):**
+        - (a) **sì, si congela anche il codice.** Il registro dei file congelati contiene l'hash dell'albero `src/` (e del
+          punto d'ingresso dei comandi, se sta fuori da `src/`) e dei file `configs/tuning/grid.yaml`,
+          `configs/tuning/selected.yaml` e `configs/analysis/tuning.yaml`; il controllo si fa all'avvio degli stadi
+          `official`. Gli hash non dipendono dai fine riga (su Windows il checkout può convertire in CRLF): hash git
+          dell'albero (`HEAD:src`) o hash su testo normalizzato LF. Si realizza in questo passo; chiude anche il caso L5
+          del passo 7;
+        - (b) **confermato:** nessun run `official` su dati reali prima dell'ultimo commit di questo passo;
+        - (c) **sì:** test `real_data` per C15 che usa solo il numero di righe delle 22 macchine di valutazione, senza
+          label né valori; si esegue prima del lancio di F11.
   - **Scostamento approvato (2026-12-02, passo 2; note su D-72 e D-73):** `ANALYSIS_CODE_VERSION` 2 → 3 e
     `STATS_CODE_VERSION` 4 → 5 al passo 2 (VUS-PR), 3 → 4 al passo 3 e 5 → 6 al passo 5, ciascuno con le sue golden
     rigenerate nello stesso passo; il passo 4 è assorbito nei passi 2 e 3. Motivo: la suite resta verde alla fine di

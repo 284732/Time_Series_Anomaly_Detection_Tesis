@@ -455,6 +455,12 @@ opened = []
 def _audit(event, args):
     if event == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
         opened.append(str(Path(os.fsdecode(args[0])).resolve()))
+if len(sys.argv) > 2:                                                   # solo per la prova di difetto
+    _orig, _extra = op.load_sources, Path(sys.argv[2])
+    def _leaky(root):
+        _extra.read_bytes()
+        return _orig(root)
+    op.load_sources = _leaky
 sys.addaudithook(_audit)
 files = op.generate(Path(sys.argv[1]))
 opened = list(opened)
@@ -462,16 +468,17 @@ json.dump({"files": files, "opened": opened, "prefixes": [sys.prefix, sys.base_p
 """
 
 
-def test_generator_reads_only_configs(tmp_path):
-    root = _copy_configs(tmp_path)
-    assert not any((root / d).exists() for d in ("dataset", "store", "store_official", "results"))
+def _run_audited(root, extra=None):
+    """Esegue ``op.generate(root)`` nel processo figlio; ``extra`` = file letto in più (prova di difetto)."""
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
-    proc = subprocess.run([sys.executable, "-c", _AUDIT_CHILD, str(root)], cwd=ROOT, env=env,
-                          capture_output=True, text=True, encoding="utf-8")
+    args = [sys.executable, "-c", _AUDIT_CHILD, str(root)] + ([str(extra)] if extra else [])
+    proc = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
     assert proc.returncode == 0, proc.stderr
-    out = json.loads(proc.stdout)
-    files, opened = out["files"], [Path(p) for p in out["opened"]]
-    assert files == op.generate()                                      # stessa uscita dalla copia
+    return json.loads(proc.stdout)
+
+
+def check_reads_only_configs(out, root):
+    opened = [Path(p) for p in out["opened"]]
     forbidden = [p for p in opened for base in (ROOT, root)
                  if p.is_relative_to(base) and p.relative_to(base).parts[:1]
                  and (p.relative_to(base).parts[0] in ("dataset", "results")
@@ -485,6 +492,28 @@ def test_generator_reads_only_configs(tmp_path):
     data_files = [p for p in opened if any(p.is_relative_to(b) for b in (ROOT, root))
                   and p.suffix not in (".py", ".pyc", ".pyd", ".dll", ".so")]
     assert data_files and all(p.is_relative_to(root / "configs") for p in data_files), data_files
+
+
+def test_generator_reads_only_configs(tmp_path):
+    root = _copy_configs(tmp_path)
+    assert not any((root / d).exists() for d in ("dataset", "store", "store_official", "results"))
+    out = _run_audited(root)
+    assert out["files"] == op.generate()                               # stessa uscita dalla copia
+    check_reads_only_configs(out, root)
+
+
+@pytest.mark.parametrize("rel", ["dataset/ServerMachineDataset/train/machine-1-1.txt",
+                                 "store_official/fits/x/meta.json"])
+def test_defect_generator_reading_data_is_detected(tmp_path, rel):
+    """File finto nella copia (mai i dati veri): il generatore lo legge, il controllo R1 deve fallire."""
+    root = _copy_configs(tmp_path)
+    extra = root / rel
+    extra.parent.mkdir(parents=True)
+    extra.write_text("0\n", encoding="utf-8")
+    out = _run_audited(root, extra)
+    assert out["files"] == op.generate()
+    with pytest.raises(AssertionError):
+        check_reads_only_configs(out, root)
 
 
 # ------------------------------------------------------------------ 13. prove di difetto
