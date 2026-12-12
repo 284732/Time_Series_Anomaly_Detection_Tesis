@@ -18,6 +18,7 @@ from src import cli
 from src.pipeline import analyze as an
 from src.pipeline import store as storemod
 from src.pipeline.store import Store
+from tests.fixtures import chain_replay
 from tests.fixtures.datasets import write_synth_dataset
 from tests.fixtures.f5 import synth_spec
 from tests.test_f5_cli import ALLOW_EVAL_FLAG, _fail_first, _tree, _write_lock
@@ -94,10 +95,14 @@ def test_exit_1_when_a_fit_failed(env, tmp_path, monkeypatch, capsys):
     _fail_first(monkeypatch, "pca", RuntimeError("iniettato"))
     assert _cli(env, "fit", exp) == 1
     monkeypatch.undo()
-    capsys.readouterr()
+    fit_cap = capsys.readouterr()
     assert _cli(env, "analyze", exp, _plan(tmp_path)) == 1
-    out = capsys.readouterr().out
+    cap = capsys.readouterr()
+    out = cap.out
     assert "failed 1" in out and len(_analyses(store)) == 1                 # analisi comunque pubblicata
+    if chain_replay.POWERSHELL is not None:          # 9c-bis: riepiloghi reali con K = 1, la catena prosegue
+        chain_replay.check_conformity(tmp_path / "chain_fit", "fit", fit_cap.out + fit_cap.err, 1, _run_id(store, "fit"))
+        chain_replay.check_conformity(tmp_path / "chain_an", "analyze", cap.out + cap.err, 1, _run_id(store, "analyze"))
 
 
 def _invalid_plan(tmp_path):
@@ -305,9 +310,18 @@ def test_clean_tmp_removes_orphan_analysis_tmp(env, tmp_path, fitted, monkeypatc
 def test_smoke_subprocess_fit_analyze_status(env, tmp_path, repo_store_guard):
     exp, store = _exp(env, tmp_path, name="smoke", run_models=("pca",))
     plan = _plan(tmp_path)
+    out = {}
     for args in (["fit", exp, ALLOW_EVAL_FLAG], ["analyze", exp, plan, ALLOW_EVAL_FLAG], ["status", exp]):
         p = subprocess.run([sys.executable, "-m", "src.cli", *[str(a) for a in args], "--datasets-dir",
                             str(env["datasets_dir"])], cwd=ROOT, capture_output=True, text=True, timeout=600)
         assert p.returncode == 0, (args, p.stdout, p.stderr)
+        out[args[0]] = p.stdout + p.stderr
     assert "analisi pubblicate: 1" in p.stdout
     repo_store_guard.check()
+    if chain_replay.POWERSHELL is not None:          # 9c-bis: la catena di F11 legge il riepilogo reale di analyze (K = 0)
+        chain_replay.check_conformity(tmp_path / "chain", "analyze", out["analyze"], 0, _run_id(store, "analyze"))
+
+
+def _run_id(store, stage):
+    (run_id,) = {r["run_id"] for r in store.read_registry() if r["stage"] == stage}
+    return run_id

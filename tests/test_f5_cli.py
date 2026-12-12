@@ -21,6 +21,7 @@ from src.models import registry
 from src.pipeline import residual_cache as rc
 from src.pipeline.store import Store, new_run_id
 from src.utils import provenance
+from tests.fixtures import chain_replay
 from tests.fixtures.datasets import write_synth_dataset
 from tests.fixtures.f5 import synth_spec
 
@@ -168,13 +169,18 @@ def test_exit_130_on_keyboard_interrupt(env, tmp_path, monkeypatch):
 @pytest.mark.slow          # circa 11 s (due subprocess che reimportano torch); incluso nella suite predefinita
 def test_smoke_subprocess_fit_and_status(env, tmp_path, repo_store_guard):
     path, store = _yaml(env, tmp_path, run_models=("pca", "input_norm"))
+    out = {}
     for cmd in ("fit", "status"):
         flag = [ALLOW_EVAL_FLAG] if cmd == "fit" else []
         p = subprocess.run([sys.executable, "-m", "src.cli", cmd, str(path), "--datasets-dir", str(env["datasets_dir"]),
                             *flag], cwd=ROOT, capture_output=True, text=True, timeout=300)
         assert p.returncode == 0, (cmd, p.stdout, p.stderr)
+        out[cmd] = p.stdout + p.stderr
     assert p.stdout.count(" complete ") == 4
     repo_store_guard.check()
+    if chain_replay.POWERSHELL is not None:          # 9c-bis: la catena di F11 legge il riepilogo reale di fit (K = 0)
+        (run_id,) = {r["run_id"] for r in store.read_registry() if r["stage"] == "fit"}
+        chain_replay.check_conformity(tmp_path / "chain", "fit", out["fit"], 0, run_id)
 
 
 # ------------------------------------------------------------------ 4. status in sola lettura

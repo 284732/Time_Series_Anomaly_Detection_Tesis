@@ -7,63 +7,40 @@ d'uscita scelto per passo. Coperti: ordine dei passi, ripresa con ``-From`` (val
 prosecuzione con codice 1, arresto con 2, 3, 4, 130 e altri codici, rifiuto con albero sporco, con variabili
 ``*_NUM_THREADS``, con cartella dei log esistente senza ``-From``, fuori dalla radice del repository; elenco dei fit
 falliti salvato prima della ripresa; log di una ripresa senza sovrascrivere. Nessun dato, nessuna CLI vera.
+
+9c-bis (utente, 2026-12-12): il codice 1 prosegue solo con esattamente una riga di riepilogo valida della CLI nel log
+del passo e almeno un fit fallito; altrimenti è un crash (riga «crash», codice 5). La riga END annota sempre
+``run=<id> failed=<K>`` oppure ``summary=missing``. Ogni caso ha la sua prova di difetto (copia della catena con il
+controllo indebolito). La conformità con le righe stampate davvero dalla CLI è nei test di F5 e F6
+(``tests/fixtures/chain_replay.py``).
 """
 
 import csv
 import json
-import os
-import shutil
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 
-from tests.fixtures.git_repo import git, make_repo
-
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "f11_chain.ps1"
-FAKE = ROOT / "tests" / "fixtures" / "fake_cli.py"
-STEPS = ["fit_official", "analyze_official", "fit_official_tau0", "analyze_official_tau0"]
-LOGS = "reports_local/f11"
-POWERSHELL = shutil.which("powershell.exe") or shutil.which("powershell")
+from tests.fixtures.chain_replay import LOGS, POWERSHELL, SCRIPT, STEPS, end_event, make_chain
+from tests.fixtures.chain_replay import calls as _calls
+from tests.fixtures.chain_replay import events as _events
+from tests.fixtures.git_repo import git
 
 pytestmark = pytest.mark.skipif(POWERSHELL is None, reason="serve powershell.exe (Windows)")
+
+RUN_ID = "20261214T190000-0123abcd"
+FIT_LINE = f"run {RUN_ID}: fitted 12, skipped 3, failed {{k}}"
+ANALYZE_LINE = (f"analisi 0123456789ab pubblicata in C:\\repo\\store_official\\runs\\official\\official\\analyses\\"
+                f"0123456789ab (run {RUN_ID}): righe free 10, thr 20, fits 30 (failed {{k}}); righe NaN 0; righe legacy 0")
+
+
+def _out(line, k):
+    """Uscita finta di un passo: righe di contorno, riepilogo con K = k, una riga successiva."""
+    return f"[INFO] Loading ...\n{line.format(k=k)}\n  failed: machine-1-1 pca seed=- abc fase fit: X\n"
 
 
 @pytest.fixture
 def chain(tmp_path):
-    repo = make_repo(tmp_path / "repo")
-    (repo / ".gitignore").write_text("reports_local/\nstore_official/\n", encoding="utf-8")
-    git(repo, "add", ".gitignore")
-    git(repo, "commit", "-q", "-m", "ignora log e store")
-    fake = tmp_path / "fake_python.cmd"
-    fake.write_text(f'@"{sys.executable}" "{FAKE}" %*\r\n', encoding="ascii")
-    calls = tmp_path / "calls.jsonl"
-
-    def run(*args, codes=None, env_extra=None, cwd=None):
-        env = {k: v for k, v in os.environ.items() if not k.endswith("_NUM_THREADS")}
-        env.update(FAKE_CALLS=str(calls), FAKE_CODES=json.dumps(codes or {}))
-        env.update(env_extra or {})
-        res = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                              str(SCRIPT), "-Python", str(fake), *args], cwd=cwd or repo, env=env,
-                             capture_output=True, text=True, timeout=300)
-        return res
-    return {"repo": repo, "run": run, "calls": calls}
-
-
-def _calls(chain):
-    p = chain["calls"]
-    return [json.loads(x)["step"] for x in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
-
-
-def _status(chain):
-    return (chain["repo"] / LOGS / "chain_status.txt").read_text(encoding="utf-8").splitlines()
-
-
-def _events(chain):
-    """Righe del file di stato senza data e ora."""
-    return [line.split(" ", 1)[1] for line in _status(chain)]
+    return make_chain(tmp_path)
 
 
 # ---------------------------------------------------------------- ordine e prosecuzione
@@ -73,7 +50,8 @@ def test_all_steps_in_order_with_exit_0(chain):
     assert _calls(chain) == STEPS
     ev = _events(chain)
     assert ev[0].startswith("CHAIN from=fit_official commit=")
-    assert [e.split(" log=")[0] for e in ev[1:-1]] == [x for s in STEPS for x in (f"START {s}", f"END {s} exit=0")]
+    assert [e.split(" log=")[0] for e in ev[1:-1]] == [x for s in STEPS
+                                                       for x in (f"START {s}", f"END {s} exit=0 summary=missing")]
     assert ev[-1] == "DONE exit=0"
     for s in STEPS:                                                   # uscita della CLI nel log del passo
         assert f"fake {s}" in (chain["repo"] / LOGS / f"{s}.log").read_text(encoding="utf-8")
@@ -92,12 +70,98 @@ def test_exact_cli_arguments(chain):
          "configs/analysis/official.yaml"]]
 
 
-def test_exit_1_continues_and_is_reported(chain):
-    res = chain["run"](codes={"fit_official": 1, "fit_official_tau0": 1})
-    assert res.returncode == 1
+# ---------------------------------------------------------------- 9c-bis: codice 1 = fit falliti solo con riepilogo
+def test_exit_1_with_a_valid_summary_continues_and_is_reported(chain):                     # caso 1
+    res = chain["run"](codes={"fit_official": 1, "analyze_official": 1},
+                       outputs={"fit_official": _out(FIT_LINE, 2), "analyze_official": _out(ANALYZE_LINE, 2)})
+    assert res.returncode == 1, res.stderr
     assert _calls(chain) == STEPS
-    assert "END fit_official exit=1" in [e.split(" log=")[0] for e in _events(chain)]
+    assert end_event(chain, "fit_official") == f"END fit_official exit=1 run={RUN_ID} failed=2"
+    assert end_event(chain, "analyze_official") == f"END analyze_official exit=1 run={RUN_ID} failed=2"
     assert _events(chain)[-1] == "DONE exit=1"
+
+
+def _crash(chain, res, step):
+    assert res.returncode == 5, (res.returncode, res.stderr)
+    assert _calls(chain) == STEPS[:STEPS.index(step) + 1]
+    assert _events(chain)[-1] == f"STOP at {step} exit=1 crash"
+
+
+def test_exit_1_without_summary_is_a_crash(chain):                                         # caso 2
+    tb = "Traceback (most recent call last):\n  File \"x\", line 1\nRuntimeError: errore imprevisto →\n"
+    res = chain["run"](codes={"analyze_official": 1}, outputs={"analyze_official": tb})
+    _crash(chain, res, "analyze_official")
+    assert end_event(chain, "analyze_official") == "END analyze_official exit=1 summary=missing"
+
+
+@pytest.mark.parametrize("step, line", [("fit_official", FIT_LINE), ("analyze_official", ANALYZE_LINE)])
+def test_exit_1_with_summary_but_no_failed_fit_is_a_crash(chain, step, line):              # caso 3
+    res = chain["run"](codes={step: 1}, outputs={step: _out(line, 0)})
+    _crash(chain, res, step)
+    assert end_event(chain, step) == f"END {step} exit=1 run={RUN_ID} failed=0"
+
+
+MALFORMED = {
+    "truncated": _out(FIT_LINE, 2).replace(", failed 2", ", fail"),
+    "two_summaries": _out(FIT_LINE, 2) + FIT_LINE.format(k=1) + "\n",
+    "missing_field": _out(FIT_LINE, 2).replace(", skipped 3", ""),
+    "leading_text": _out(FIT_LINE, 2).replace(f"run {RUN_ID}", f"xx run {RUN_ID}"),
+    "trailing_text": _out(FIT_LINE, 2).replace(", failed 2\n", ", failed 2 altro\n"),
+    "uppercase": _out(FIT_LINE, 2).replace("fitted", "FITTED"),
+    "other_stage": _out(ANALYZE_LINE, 2),             # riepilogo di analyze nel log di un fit
+}
+
+
+@pytest.mark.parametrize("case", sorted(MALFORMED))
+def test_exit_1_with_malformed_summary_is_a_crash(chain, case):                            # caso 4
+    res = chain["run"](codes={"fit_official": 1}, outputs={"fit_official": MALFORMED[case]})
+    _crash(chain, res, "fit_official")
+    assert end_event(chain, "fit_official") == "END fit_official exit=1 summary=missing"
+
+
+def test_exit_0_is_annotated_and_continues(chain):                                         # caso 5 (codice 0)
+    res = chain["run"](outputs={"fit_official": _out(FIT_LINE, 0)})
+    assert res.returncode == 0, res.stderr
+    assert _calls(chain) == STEPS
+    assert end_event(chain, "fit_official") == f"END fit_official exit=0 run={RUN_ID} failed=0"
+    assert end_event(chain, "analyze_official") == "END analyze_official exit=0 summary=missing"
+    assert _events(chain)[-1] == "DONE exit=0"
+
+
+# ---------------------------------------------------------------- prove di difetto (catena indebolita in tmp_path)
+WEAKENED = {
+    # il codice 1 prosegue sempre, come prima di 9c-bis
+    "no_check": ("if ($sum -and $sum.Failed -ge 1) {", "if ($true) {"),
+    # più righe di riepilogo accettate (si prende la prima)
+    "accept_many": ("if ($found.Count -ne 1) { return $null }", "if ($found.Count -lt 1) { return $null }"),
+    # K = 0 accettato
+    "accept_zero": ("if ($sum -and $sum.Failed -ge 1) {", "if ($sum) {"),
+    # nessuna annotazione nella riga END
+    "no_note": ('END $step exit=$rc $note"', 'END $step exit=$rc"'),
+}
+DEFECT_CASES = {
+    "no_check": ("fit_official", "Traceback (most recent call last):\nRuntimeError: x\n", 1),
+    "accept_many": ("fit_official", MALFORMED["two_summaries"], 1),
+    "accept_zero": ("fit_official", _out(FIT_LINE, 0), 1),
+    "no_note": ("fit_official", _out(FIT_LINE, 0), 0),
+}
+
+
+@pytest.mark.parametrize("weak", sorted(WEAKENED))
+def test_defect_weakened_chain_is_detected(tmp_path, weak):
+    old, new = WEAKENED[weak]
+    text = SCRIPT.read_text(encoding="utf-8-sig")
+    assert text.count(old) == 1, weak                                   # la mutazione si applica davvero
+    weak_script = tmp_path / "f11_chain_weak.ps1"
+    weak_script.write_text(text.replace(old, new), encoding="utf-8-sig")
+    chain = make_chain(tmp_path, script=weak_script)
+    step, output, code = DEFECT_CASES[weak]
+    res = chain["run"](codes={step: code}, outputs={step: output})
+    with pytest.raises(AssertionError):
+        if code == 1:
+            _crash(chain, res, step)
+        else:
+            assert end_event(chain, step) == f"END {step} exit=0 run={RUN_ID} failed=0"
 
 
 @pytest.mark.parametrize("code", [2, 3, 4, 130, 5, 255])

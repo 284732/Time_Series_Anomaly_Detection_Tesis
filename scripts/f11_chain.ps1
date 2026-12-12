@@ -5,15 +5,23 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\f11_chain.ps1                 # dall'inizio
 #   powershell -ExecutionPolicy Bypass -File scripts\f11_chain.ps1 -From <passo>   # ripresa da un passo
 #
-# Regole (decisioni dell'utente del 2026-12-11):
-#   * codice 0 o 1 di un passo: si prosegue (1 = alcuni fit falliti, esclusi da D-44); qualunque altro codice
-#     (2 rifiuto o dati non validi, 3 store bloccato, 4 pubblicazione non riuscita, 130 interruzione, ...): arresto;
+# Regole (decisioni dell'utente del 2026-12-11; regola del codice 1 rivista al passo 9c-bis, 2026-12-12):
+#   * codice 0 di un passo: si prosegue;
+#   * codice 1: si prosegue solo se il log del passo contiene esattamente una riga di riepilogo valida della CLI
+#     (fit: "run <id>: fitted N, skipped M, failed K"; analyze: "analisi <id> pubblicata in ... (run <id>): ...
+#     (failed K); ...") con K >= 1 (alcuni fit falliti, esclusi da D-44). Altrimenti e' un crash (eccezione non
+#     gestita, che Python chiude con 1): riga "STOP at <passo> exit=1 crash" e arresto con codice 5;
+#   * qualunque altro codice (2 rifiuto o dati non validi, 3 store bloccato, 4 pubblicazione non riuscita,
+#     130 interruzione, ...): arresto;
+#   * la riga END di ogni passo annota "run=<id> failed=<K>" dal riepilogo, oppure "summary=missing" se non c'e'
+#     esattamente un riepilogo valido (solo annotazione: con il codice 0 non ferma la catena);
 #   * prima di partire: cartella corrente = radice del repository, albero pulito, nessuna variabile *_NUM_THREADS,
 #     cartella dei log assente (con -From può esistere: la ripresa aggiunge ai log);
 #   * con -From si salva prima l'elenco dei fit falliti presenti nello store (meta.json con status failed), che il
 #     rilancio rifà: reports_local\f11\failed_before_<passo>.csv (dichiarazione precisa, D-44 e D-70).
-# Codice d'uscita dello script: 2 se un controllo iniziale non passa; il codice del passo che ha fermato la catena;
-# altrimenti 1 se almeno un passo ha dato 1, 0 se tutti 0.
+# Codice d'uscita dello script: 2 se un controllo iniziale non passa; 5 se un passo ha dato 1 senza riepilogo valido
+# (crash; la CLI non usa 5); altrimenti il codice del passo che ha fermato la catena; altrimenti 1 se almeno un passo
+# ha dato 1, 0 se tutti 0.
 # Messaggi stampati solo in ASCII (console di PowerShell 5.1).
 # Scritture: solo nella cartella dei log (esclusa da git) e, attraverso la CLI, nello store official.
 #
@@ -39,6 +47,29 @@ $Commands = @{
     "analyze_official"      = "analyze $($Config['official']) $Plan"
     "fit_official_tau0"     = "fit $($Config['official_tau0'])"
     "analyze_official_tau0" = "analyze $($Config['official_tau0']) $Plan"
+}
+
+# Riga di riepilogo stampata dalla CLI come ultima azione di un comando riuscito (src/cli.py, cmd_fit e cmd_analyze):
+# gruppo 1 = run_id, gruppo 2 = K fit falliti. Ancorate, maiuscole e minuscole distinte; solo ASCII.
+$Summary = @{
+    "fit"     = '^run (\d{8}T\d{6}-[0-9a-f]{8}): fitted \d+, skipped \d+, failed (\d+)$'
+    "analyze" = '^analisi [0-9a-f]{12} pubblicata in .+ \(run (\d{8}T\d{6}-[0-9a-f]{8})\): righe free \d+, thr \d+, fits \d+ \(failed (\d+)\); righe NaN \d+; righe legacy \d+$'
+}
+$CrashExit = 5
+
+function Get-Summary([string]$Path, [string]$Stage) {
+    # Riepilogo nel log del passo: esattamente una riga valida, altrimenti $null. Il log e' l'uscita rediretta della
+    # CLI (cp1252 senza PYTHONIOENCODING); le righe cercate sono ASCII.
+    $found = @()
+    if (Test-Path -LiteralPath $Path) {
+        $full = (Resolve-Path -LiteralPath $Path).ProviderPath
+        foreach ($line in [IO.File]::ReadAllLines($full, [Text.Encoding]::GetEncoding(1252))) {
+            $m = [regex]::Match($line, $Summary[$Stage])
+            if ($m.Success) { $found += [pscustomobject]@{ Run = $m.Groups[1].Value; Failed = [int64]$m.Groups[2].Value } }
+        }
+    }
+    if ($found.Count -ne 1) { return $null }
+    return $found[0]
 }
 
 function Write-Refusal([string]$Message) {
@@ -120,8 +151,15 @@ foreach ($step in $Steps[$Steps.IndexOf($From)..($Steps.Count - 1)]) {
     # cmd: codice d'uscita e byte dell'uscita senza i record d'errore di PowerShell 5.1
     & cmd.exe /d /s /c "`"`"$Python`" -m src.cli $($Commands[$step]) > `"$log`" 2>&1`""
     $rc = $LASTEXITCODE
-    Add-Content -Path $status -Value "$(Get-Stamp) END $step exit=$rc"
-    if ($rc -eq 1) { $final = 1; continue }
+    $stage = $step.Split("_")[0]                                   # fit o analyze
+    $sum = Get-Summary $log $stage
+    if ($sum) { $note = "run=$($sum.Run) failed=$($sum.Failed)" } else { $note = "summary=missing" }
+    Add-Content -Path $status -Value "$(Get-Stamp) END $step exit=$rc $note"
+    if ($rc -eq 1) {
+        if ($sum -and $sum.Failed -ge 1) { $final = 1; continue }
+        Add-Content -Path $status -Value "$(Get-Stamp) STOP at $step exit=1 crash"
+        exit $CrashExit
+    }
     if ($rc -ne 0) {
         Add-Content -Path $status -Value "$(Get-Stamp) STOP at $step exit=$rc"
         exit $rc

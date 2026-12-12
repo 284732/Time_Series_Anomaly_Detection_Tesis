@@ -1,7 +1,9 @@
 """
 Interprete finto per il test di ``scripts/f11_chain.ps1`` (F10 passo 9a): riceve gli argomenti destinati a
 ``python -m src.cli``, registra la chiamata in ``FAKE_CALLS`` (una riga JSON) e termina con il codice scelto per il
-passo in ``FAKE_CODES`` (mappa JSON passo → codice, predefinito 0). Nessuna CLI vera, nessun dato.
+passo in ``FAKE_CODES`` (mappa JSON passo → codice, predefinito 0). ``FAKE_OUTPUT`` (9c-bis): mappa JSON passo →
+file il cui contenuto si scrive byte per byte su stdout (per esempio l'uscita reale di un comando della CLI). Nessuna
+CLI vera, nessun dato.
 """
 
 import json
@@ -21,6 +23,11 @@ def main(argv):
         fh.write(json.dumps({"step": step, "argv": argv}) + "\n")
     print(f"fake {step}")
     print("avviso su stderr", file=sys.stderr)
+    out = json.loads(os.environ.get("FAKE_OUTPUT") or "{}").get(step)
+    if out is not None:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(Path(out).read_bytes())
+        sys.stdout.buffer.flush()
     return int(json.loads(os.environ.get("FAKE_CODES") or "{}").get(step, 0))
 
 
