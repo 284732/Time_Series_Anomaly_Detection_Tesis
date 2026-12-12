@@ -5,7 +5,8 @@ F10 passo 6a: registro dei file congelati (``configs/frozen/registry.yaml``, ``s
 Repository sintetico in ``tmp_path`` con la propria copia di ``configs/base.yaml`` e ``configs/models``, due
 esperimenti ``official`` / ``official_tau0`` (da una config di tuning; ``training`` e i parametri di ``pca`` ereditati
 da ``base.yaml`` e da ``configs/models/pca.yaml``, così le due sorgenti entrano nello hash), un piano di analisi e un
-piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (valido, non completo), registro assente, non completo, malformato, hash diversi
+piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (valido, non completo; dal passo 9c impronta del codice uguale a HEAD e config_sha256
+coerenti, con prove di difetto), registro assente, non completo, malformato, hash diversi
 per ogni tipo di file, incoerenza tra ``inputs`` del piano statistico e registro, controlli propri degli stadi,
 nessun import di torch, registro fuori dai moduli che calcolano le identità.
 """
@@ -102,9 +103,51 @@ def test_real_registry_is_valid_not_complete_and_consistent():
     reg = frozen.load_registry(ROOT)
     assert reg.complete is False
     assert cfgmod.load_yaml_strict(frozen.registry_path(ROOT))["format"] == 2      # passo 9a
-    frozen.verify_files(ROOT, reg)                       # voci non nulle coerenti con i file (vuoto al passo 6)
+    frozen.verify_files(ROOT, reg)                       # voci non nulle coerenti con i file (code e config dal 9c)
     with pytest.raises(frozen.FrozenError, match="non completo"):
         frozen.verify(ROOT)
+
+
+# ---------------------------------------------------------------- registro reale dal passo 9c
+def test_real_registry_code_equals_head():
+    """Dopo 9c nessun commit sotto src/ né nei CODE_FILES: l'impronta registrata è quella di HEAD."""
+    reg = frozen.load_registry(ROOT)
+    assert reg.code is not None
+    assert frozen.code_differences(ROOT, reg.code) == []
+
+
+@pytest.mark.parametrize("field", ["src_tree", "configs/tuning/grid.yaml"])
+def test_defect_real_registry_code_differs(field):
+    code = frozen.load_registry(ROOT).code
+    if field == "src_tree":
+        alt = frozen.FrozenCode(src_tree="0" * 40, files=code.files)
+    else:
+        alt = frozen.FrozenCode(code.src_tree, tuple((f, "0" * 40 if f == field else i) for f, i in code.files))
+    diff = frozen.code_differences(ROOT, alt)
+    assert len(diff) == 1 and diff[0].startswith(f"code.{'src_tree' if field == 'src_tree' else 'files[' + field}")
+
+
+def test_defect_real_registry_config_sha_differs():
+    reg = frozen.load_registry(ROOT)
+    e = reg.experiments[0]
+    bad = e.config_sha256[:-1] + ("0" if e.config_sha256[-1] != "0" else "1")
+    alt = frozen.FrozenRegistry(complete=False, stats_plan=None, code=reg.code,
+                                experiments=(frozen.FrozenExperiment(e.name, e.config, bad, None, None),)
+                                + reg.experiments[1:])
+    with pytest.raises(frozen.FrozenError, match="config_sha256"):
+        frozen.verify_files(ROOT, alt)
+
+
+def test_defect_complete_real_registry_is_not_refused_as_incomplete(monkeypatch):
+    """Prova di difetto del rifiuto per complete: false: con lo stesso registro e complete=True il messaggio «non
+    completo» sparisce (verify può ancora rifiutare per altre ragioni, per esempio l'albero modificato)."""
+    import dataclasses
+    reg = frozen.load_registry(ROOT)
+    monkeypatch.setattr(frozen, "load_registry", lambda root: dataclasses.replace(reg, complete=True))
+    try:
+        frozen.verify(ROOT)
+    except frozen.FrozenError as exc:
+        assert "non completo" not in str(exc)
 
 
 def test_frozen_error_is_a_config_error_and_maps_to_exit_code_2():

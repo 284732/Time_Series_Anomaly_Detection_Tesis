@@ -1,11 +1,33 @@
 # Registro dei file congelati di F10 (nota del 2026-12-02 su D-09, C5), letto da src/utils/frozen.py.
 # Ogni stadio kind: official (fit, analyze, stats) si rifiuta se questo file manca, se complete non è true o se un
 # hash non coincide. Le voci si scrivono al passo 9 di F10, nell'ordine config → piano di analisi → piano statistico;
-# complete: true solo all'ultimo commit. Il registro non entra in nessun hash.
+# complete: true solo con il piano statistico (9e). Il registro non entra in nessun hash.
 # Formato 2 (passo 9a): blocco code = impronta del codice (albero git di HEAD:src e blob dei file di
-# frozen.CODE_FILES), scritto con le config al primo commit di congelamento (9c); obbligatorio con complete: true.
+# frozen.CODE_FILES); obbligatorio con complete: true.
+# Passo 9c (2026-12-12): scritti il blocco code (impronta del commit 358f926 del passo 9a, invariata dal commit di 9c)
+# e le config dei due esperimenti ufficiali (config_sha256 calcolato come in frozen.verify_files). Mancano: piano di
+# analisi e plan_sha256 (9d), piano statistico (9e), complete: true (commit di 9e, con il piano statistico; 9f solo
+# documenti).
 format: 2
 complete: false
-code: null
-experiments: []
+code:
+  src_tree: 894256ccfd2a69d4e3ec779fe489ff0c9b4fbe94
+  files:
+    configs/analysis/tuning.yaml: fd1d2c855a5b7321fb6833f78d520b04a0c7260a
+    configs/datasets/smd.yaml: 0e63c281ed40516b5e77dae279426d7c1e891cef
+    configs/dev_machines.yaml: a62b8fa2600ed5b46343d1e1d4e3307eaf2549c3
+    configs/tuning/grid.yaml: 0f2fd60d9d57cd27466af2f8728a56408e6f319f
+    configs/tuning/selected.yaml: 1f09a8401cc1cf0349fc46776ba9feb454f904d9
+    requirements-lock.txt: df743573dc35b20e945b18659925b5ba646de92d
+experiments:
+- name: official
+  config: configs/experiments/official/official.yaml
+  config_sha256: dba6d7dbbbe37bdde785910cfafe53440a64e4ee7b2844fdda56551be36835a3
+  analysis_plan: null
+  plan_sha256: null
+- name: official_tau0
+  config: configs/experiments/official/official_tau0.yaml
+  config_sha256: 3e50d0d0f1eda5bb4fbe8c2bf8390a9bbd60be21f2471ae78f23c6ad3a3508ed
+  analysis_plan: null
+  plan_sha256: null
 stats_plan: null

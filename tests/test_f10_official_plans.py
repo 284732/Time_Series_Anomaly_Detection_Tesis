@@ -10,7 +10,8 @@ Controlli 1–13 del piano del passo 8 (§3), più i requisiti dell'utente per 8
     compreso: la regola 3 del validatore copre solo i modelli di rq2), in RQ4 e nella concordanza tra metriche;
   * (R3) ``stats.name`` = ``official_stats``; ``inputs`` con ``config_sha256`` e ``plan_sha256`` dei due esperimenti
     uguali a quelli dei file generati;
-  * (R4) registro dei file congelati invariato.
+  * (R4) registro dei file congelati invariato; dal passo 9c fissato nello stato di 9c (code e config scritti, piani
+    nulli, complete false: deviazione dichiarata, ``check_registry_at_9c``).
 I valori attesi sono trascritti qui dalle voci (D-36, D-37, D-42, D-44, D-78) come doppio controllo delle costanti del
 generatore. Ogni controllo sui file veri ha la sua prova di difetto. Sola lettura di config: nessun dato né store.
 """
@@ -216,12 +217,21 @@ def check_inputs_hashes(data, root):
     assert data["inputs"] == want
 
 
-def check_registry_unchanged(root):
-    """(12, R4) Registro dei file congelati come al passo 6: complete false, liste vuote."""
-    reg = frozen.load_registry(root)
-    assert reg.complete is False and reg.experiments == () and reg.stats_plan is None
-    raw = load_yaml_strict(frozen.registry_path(root))
-    assert raw == {"format": 2, "complete": False, "code": None, "experiments": [], "stats_plan": None}
+def expected_registry_at_9c(root):
+    """Registro atteso dopo il passo 9c: impronta del codice del repository vero (una copia di configs/ non è un
+    repository git), le due config con config_sha256 ricalcolato da ``root``, piani nulli, complete false."""
+    return {"format": 2, "complete": False, "code": frozen.code_fingerprint(ROOT).as_dict(),
+            "experiments": [{"name": n, "config": f"{ODIR_REL}/{f}",
+                             "config_sha256": cfgmod.config_sha256(frozen.load_experiment(root, root / ODIR_REL / f)),
+                             "analysis_plan": None, "plan_sha256": None} for n, f in EXPERIMENTS.items()],
+            "stats_plan": None}
+
+
+def check_registry_at_9c(root):
+    """(12, R4; deviazione dichiarata al passo 9c) Stato completo del registro dei file congelati dopo 9c: è l'unico
+    controllo dello stato intero (test_f10_official_configs.py confronta solo name, config e config_sha256)."""
+    frozen.load_registry(root)
+    assert load_yaml_strict(frozen.registry_path(root)) == expected_registry_at_9c(root)
 
 
 # ------------------------------------------------------------------ 1. file = uscita del generatore
@@ -434,9 +444,9 @@ def test_exclusions_equal_d44_table(data):
     assert data["exclusions"] == EXCLUSIONS_D44
 
 
-# ------------------------------------------------------------------ 12. registro (R4)
-def test_registry_unchanged():
-    check_registry_unchanged(ROOT)
+# ------------------------------------------------------------------ 12. registro (R4, stato del passo 9c)
+def test_registry_at_9c():
+    check_registry_at_9c(ROOT)
 
 
 # ------------------------------------------------------------------ R1: solo file di configurazione
@@ -594,15 +604,36 @@ def test_defect_model_missing_from_plan(data, cfgs):
                                    for m in cfgs["official"].run_models}
 
 
-def test_defect_registry_altered(tmp_path):
+def _alter_early_plan(raw):                                   # stato da 9d scritto in anticipo
+    raw["experiments"][0].update(analysis_plan=AN_REL, plan_sha256="0" * 64)
+
+
+def _alter_code(raw):
+    raw["code"]["files"]["configs/tuning/grid.yaml"] = "0" * 40
+
+
+def _alter_config_sha(raw):
+    raw["experiments"] = raw["experiments"][:1]
+    raw["experiments"][0]["config_sha256"] = "0" * 64
+
+
+def _alter_complete(raw):                                     # stato da 9e senza piano statistico: rifiutato da
+    raw["complete"] = True                                    # load_registry, quindi anche dal controllo
+
+
+@pytest.mark.parametrize("alter, error", [(_alter_early_plan, AssertionError), (_alter_code, AssertionError),
+                                          (_alter_config_sha, AssertionError), (_alter_complete, frozen.FrozenError)])
+def test_defect_registry_altered(tmp_path, alter, error):
     root = _copy_configs(tmp_path)
     raw = load_yaml_strict(frozen.registry_path(root))
-    raw["experiments"] = [{"name": "official", "config": f"{ODIR_REL}/official.yaml", "config_sha256": "0" * 64,
-                           "analysis_plan": None, "plan_sha256": None}]     # registro valido, non più vuoto
+    alter(raw)
     _write(frozen.registry_path(root), raw)
-    frozen.load_registry(root)
-    with pytest.raises(AssertionError):
-        check_registry_unchanged(root)
+    with pytest.raises(error):
+        check_registry_at_9c(root)
+
+
+def test_registry_copy_passes_the_check(tmp_path):
+    check_registry_at_9c(_copy_configs(tmp_path))             # controllo: la copia inalterata passa
 
 
 def test_defect_exclusions_differ(data):

@@ -4,7 +4,8 @@ F10 passo 7: config ufficiali generate da ``configs/tuning/selected.yaml`` (``sr
 
 Criterio (utente, 2026-12-04): nessun valore scritto a mano; ogni valore viene da un file sorgente verificato
 (``selected.yaml``, ``base.yaml``, ``dev_machines.yaml``) o da una costante del generatore con il suo ID di decisione,
-controllata qui. Sola lettura di config: nessun dato, nessuno store, registro reale non modificato. Ogni controllo
+controllata qui. Sola lettura di config: nessun dato, nessuno store, registro reale non modificato (dal passo 9c le sue voci
+name, config e config_sha256 devono coincidere con i file generati). Ogni controllo
 sui file veri ha la sua prova di difetto (stesso controllo su una copia alterata, che deve fallire).
 """
 
@@ -207,8 +208,35 @@ def test_configs_pass_verify_files_with_an_in_memory_registry(cfgs):
     exps = tuple(frozen.FrozenExperiment(c.name, f"configs/experiments/official/{f}", cfgmod.config_sha256(c), None,
                                          None) for f, c in cfgs.items())
     frozen.verify_files(ROOT, frozen.FrozenRegistry(complete=False, experiments=exps, stats_plan=None))
-    real = frozen.load_registry(ROOT)                                  # il registro reale resta vuoto (passo 9)
-    assert real.complete is False and real.experiments == () and real.stats_plan is None
+
+
+def check_registered_configs(root, cfgs):
+    """(9c) Voci del registro reale: name, config e config_sha256 uguali a quelli dei file generati. Lo stato completo
+    del registro (code, piani, complete) lo fissa solo ``check_registry_at_9c`` in ``test_f10_official_plans.py``."""
+    real = frozen.load_registry(root)
+    got = [(e.name, e.config, e.config_sha256) for e in real.experiments]
+    want = [(c.name, f"configs/experiments/official/{f}", cfgmod.config_sha256(c)) for f, c in cfgs.items()]
+    assert got == want
+
+
+def test_registered_configs_equal_generated_files(cfgs):
+    check_registered_configs(ROOT, cfgs)
+
+
+@pytest.mark.parametrize("field", ["name", "config", "config_sha256", "missing"])
+def test_defect_registered_configs_differ(cfgs, tmp_path, field):
+    root = tmp_path / "root"
+    (root / "configs" / "frozen").mkdir(parents=True)
+    raw = load_yaml_strict(frozen.registry_path(ROOT))
+    if field == "missing":
+        raw["experiments"] = raw["experiments"][:1]
+    else:
+        raw["experiments"][1][field] = {"name": "official_tau1", "config": "configs/experiments/official/x.yaml",
+                                        "config_sha256": "0" * 64}[field]
+    frozen.registry_path(root).write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    frozen.load_registry(root)                                         # registro valido: lo scarta solo il controllo
+    with pytest.raises(AssertionError):
+        check_registered_configs(root, cfgs)
 
 
 # ------------------------------------------------------------------ prove di difetto dei controlli
