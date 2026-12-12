@@ -5,8 +5,10 @@
 # Formato 2 (passo 9a): blocco code = impronta del codice (albero git di HEAD:src e blob dei file di
 # frozen.CODE_FILES); obbligatorio con complete: true.
 # Passo 9c (2026-12-12): scritti il blocco code (impronta del commit 358f926 del passo 9a, invariata dal commit di 9c)
-# e le config dei due esperimenti ufficiali (config_sha256 calcolato come in frozen.verify_files). Mancano: piano di
-# analisi e plan_sha256 (9d), piano statistico (9e), complete: true (commit di 9e, con il piano statistico; 9f solo
+# e le config dei due esperimenti ufficiali (config_sha256 calcolato come in frozen.verify_files).
+# Passo 9d (2026-12-12): scritto per entrambi gli esperimenti il piano di analisi configs/analysis/official.yaml
+# (plan_sha256 calcolato come in frozen.verify_files e frozen.check_analysis_plan, uguale agli inputs del piano
+# statistico). Mancano: piano statistico (9e), complete: true (commit di 9e, con il piano statistico; 9f solo
 # documenti).
 format: 2
 complete: false
@@ -23,11 +25,11 @@ experiments:
 - name: official
   config: configs/experiments/official/official.yaml
   config_sha256: dba6d7dbbbe37bdde785910cfafe53440a64e4ee7b2844fdda56551be36835a3
-  analysis_plan: null
-  plan_sha256: null
+  analysis_plan: configs/analysis/official.yaml
+  plan_sha256: be4999b2ff87fd7be7450e2a966897b9006114f52f6ac75b1314819c7b435c16
 - name: official_tau0
   config: configs/experiments/official/official_tau0.yaml
   config_sha256: 3e50d0d0f1eda5bb4fbe8c2bf8390a9bbd60be21f2471ae78f23c6ad3a3508ed
-  analysis_plan: null
-  plan_sha256: null
+  analysis_plan: configs/analysis/official.yaml
+  plan_sha256: be4999b2ff87fd7be7450e2a966897b9006114f52f6ac75b1314819c7b435c16
 stats_plan: null

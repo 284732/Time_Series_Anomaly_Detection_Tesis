@@ -6,7 +6,7 @@ Repository sintetico in ``tmp_path`` con la propria copia di ``configs/base.yaml
 esperimenti ``official`` / ``official_tau0`` (da una config di tuning; ``training`` e i parametri di ``pca`` ereditati
 da ``base.yaml`` e da ``configs/models/pca.yaml``, così le due sorgenti entrano nello hash), un piano di analisi e un
 piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (valido, non completo; dal passo 9c impronta del codice uguale a HEAD e config_sha256
-coerenti, con prove di difetto), registro assente, non completo, malformato, hash diversi
+coerenti; dal passo 9d piano di analisi coerente e accettato dal controllo di analyze; con prove di difetto), registro assente, non completo, malformato, hash diversi
 per ogni tipo di file, incoerenza tra ``inputs`` del piano statistico e registro, controlli propri degli stadi,
 nessun import di torch, registro fuori dai moduli che calcolano le identità.
 """
@@ -127,14 +127,54 @@ def test_defect_real_registry_code_differs(field):
     assert len(diff) == 1 and diff[0].startswith(f"code.{'src_tree' if field == 'src_tree' else 'files[' + field}")
 
 
+def _last_digit_changed(sha: str) -> str:
+    return sha[:-1] + ("0" if sha[-1] != "0" else "1")
+
+
 def test_defect_real_registry_config_sha_differs():
+    """Una sola alterazione: config_sha256 della prima voce (il piano registrato dal passo 9d resta)."""
+    import dataclasses
     reg = frozen.load_registry(ROOT)
     e = reg.experiments[0]
-    bad = e.config_sha256[:-1] + ("0" if e.config_sha256[-1] != "0" else "1")
-    alt = frozen.FrozenRegistry(complete=False, stats_plan=None, code=reg.code,
-                                experiments=(frozen.FrozenExperiment(e.name, e.config, bad, None, None),)
-                                + reg.experiments[1:])
+    alt = dataclasses.replace(reg, experiments=(dataclasses.replace(e, config_sha256=_last_digit_changed(
+        e.config_sha256)),) + reg.experiments[1:])
     with pytest.raises(frozen.FrozenError, match="config_sha256"):
+        frozen.verify_files(ROOT, alt)
+
+
+# ---------------------------------------------------------------- registro reale dal passo 9d
+def test_real_registry_plan_passes_the_analyze_check():
+    """Dopo 9d: per entrambi gli esperimenti il piano ufficiale supera ``check_analysis_plan``, il controllo che
+    ``analyze`` official fa prima di leggere dati (``src/pipeline/analyze.py::_preflight``)."""
+    reg = frozen.load_registry(ROOT)
+    plan = ap.load_analysis_plan(ROOT / ANALYSIS)
+    for name, rel in EXP_CFG.items():
+        cfg = frozen.load_experiment(ROOT, ROOT / rel)
+        e = frozen.check_analysis_plan(reg, cfg, plan, ROOT)
+        assert (e.name, e.analysis_plan, e.plan_sha256) == (name, ANALYSIS, ap.plan_sha256(plan))
+
+
+def test_defect_real_registry_plan_differs_from_the_plan_in_use():
+    """Prova di difetto del controllo di analyze: piano in uso diverso in un solo valore (static_pct senza 99.5)."""
+    reg = frozen.load_registry(ROOT)
+    raw = cfgmod.load_yaml_strict(ROOT / ANALYSIS)
+    raw["thresholds"]["static_pct"] = [p for p in raw["thresholds"]["static_pct"] if p != 99.5]
+    plan = ap.validate_plan(raw)
+    for rel in EXP_CFG.values():
+        cfg = frozen.load_experiment(ROOT, ROOT / rel)
+        with pytest.raises(frozen.FrozenError, match="plan_sha256"):
+            frozen.check_analysis_plan(reg, cfg, plan, ROOT)
+
+
+def test_defect_real_registry_plan_sha_differs():
+    """Prova di difetto di verify_files sul piano: plan_sha256 della seconda voce con l'ultima cifra cambiata."""
+    import dataclasses
+    reg = frozen.load_registry(ROOT)
+    e = reg.experiments[1]
+    assert e.plan_sha256 is not None
+    alt = dataclasses.replace(reg, experiments=reg.experiments[:1] + (dataclasses.replace(e, plan_sha256=(
+        _last_digit_changed(e.plan_sha256))),))
+    with pytest.raises(frozen.FrozenError, match="plan_sha256"):
         frozen.verify_files(ROOT, alt)
 
 
