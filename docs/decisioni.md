@@ -214,6 +214,36 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     nella tesi τ per `min_range` e simbolo distinto per il τ di Kendall (L3); `grid.yaml` e
     `configs/analysis/tuning.yaml` non congelati dal registro, punto aperto (a) del passo 9 (L5); più casi di D-44
     attesi con τ = 0 (L6). Testo completo nella nota di chiusura del passo 7.
+- **Nota (2026-12-13, F10 passo 9, il testo sopra resta invariato; utente, decisioni del 2026-12-10 e del 2026-12-11):
+  registro dei file congelati completo.**
+  - **Formato 2 (passo 9a, `358f926`):** ai campi della nota del 2026-12-04 si aggiunge il blocco `code`: albero git
+    `HEAD:src` e git id dei file di `frozen.CODE_FILES`. È obbligatorio con `complete: true`. All'avvio di ogni stadio
+    official, `frozen.verify` lo confronta con `HEAD` e rifiuta modifiche non committate o non tracciate sotto `src/` e
+    in quei file, e file ignorati sotto `src/` fuori da `__pycache__/`. Gli id git non dipendono dai fine riga.
+  - **Voci scritte** (commit 9c `a0f57c8`, 9d `d4f48a3`, 9e `eb652e2`, nell'ordine config → piano di analisi → piano
+    statistico):
+    - `official`: `configs/experiments/official/official.yaml`, `config_sha256`
+      `dba6d7dbbbe37bdde785910cfafe53440a64e4ee7b2844fdda56551be36835a3`;
+    - `official_tau0`: `configs/experiments/official/official_tau0.yaml`, `config_sha256`
+      `3e50d0d0f1eda5bb4fbe8c2bf8390a9bbd60be21f2471ae78f23c6ad3a3508ed`;
+    - piano di analisi di entrambi: `configs/analysis/official.yaml`, `plan_sha256`
+      `be4999b2ff87fd7be7450e2a966897b9006114f52f6ac75b1314819c7b435c16`;
+    - piano statistico: `configs/stats/official.yaml`, `stats_plan_sha256`
+      `8ddf0bbb40576ae401ca1ad50f5de68abcb22a4fbd464f725798162c16763731` (`stats.name` `official_stats`,
+      `machine_role: eval`, `inputs` uguali ai due esperimenti registrati, D-73 P6);
+    - `code`:
+      - `src_tree` `894256ccfd2a69d4e3ec779fe489ff0c9b4fbe94`;
+      - `configs/analysis/tuning.yaml` `fd1d2c855a5b7321fb6833f78d520b04a0c7260a`;
+      - `configs/datasets/smd.yaml` `0e63c281ed40516b5e77dae279426d7c1e891cef`;
+      - `configs/dev_machines.yaml` `a62b8fa2600ed5b46343d1e1d4e3307eaf2549c3`;
+      - `configs/tuning/grid.yaml` `0f2fd60d9d57cd27466af2f8728a56408e6f319f`;
+      - `configs/tuning/selected.yaml` `1f09a8401cc1cf0349fc46776ba9feb454f904d9`;
+      - `requirements-lock.txt` `df743573dc35b20e945b18659925b5ba646de92d`;
+    - `complete: true` dal commit di 9e, con il piano statistico (decisione dell'utente del 2026-12-12; la nota del
+      2026-12-02 diceva «all'ultimo commit di F10»: l'ultimo commit di F10 è 9f, di soli documenti).
+  - **Sezione promessa dalla nota del 2026-12-02** («le stesse voci si riportano in una sezione di questo registro alla
+    chiusura di F10»): è questa nota. Dettagli, deviazioni e limiti nella nota di chiusura del passo 9, sezione F10 di
+    `piano_operativo.md`.
 
 ### D-10 · OC-SVM, Isolation Forest, VAE — APPROVATA · 2026-11-09
 - **Decisione:** restano nel registro dei modelli e nei test; sono esclusi dai run ufficiali e dal tuning.
@@ -2085,6 +2115,14 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   righe `free` e `thr`) ha allora `value` NaN con `nan_reason` `nonfinite_residual_test` (o `_cal`, `_test_ctx_head`;
   `metric_rows`, `:372-430`). Quindi `keep` su `nonfinite_test` non conserva valori del fit nelle combinazioni toccate:
   decide la regola `nan_rows.nonfinite_residual_test`.
+- **Nota (2026-12-13, F10 passo 9, il testo sopra resta invariato; utente, decisione del 2026-12-11): fit falliti e
+  ripresa di F11.** Se F11 si riprende dopo un arresto (`scripts/f11_chain.ps1 -From <passo>`), `fit` riusa i fit
+  official completi e rifà sia quelli mancanti sia quelli `failed`: accettato e dichiarato. Contano per le regole di
+  questa voce i fit presenti quando parte l'`analyze` finale. Per dichiararlo con precisione, la catena salva prima di
+  ogni ripresa l'elenco dei fit `failed` presenti nello store in `reports_local\f11\failed_before_<passo>.csv`.
+  Verificato su dati sintetici in `tests/test_f10_resume_official.py`. Un codice 1 della CLI si prosegue solo con un
+  riepilogo valido e almeno un fit fallito; altrimenti è un crash e la catena si ferma (nota di chiusura del passo 9,
+  sezione F10 di `piano_operativo.md`).
 
 ### D-42 · Livelli dei fattori per RQ1a e RQ1b — APPROVATA · 2026-12-09
 - **Testo della voce APERTA (storico, invariato):**
@@ -2559,6 +2597,12 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   527 deselezionati) e nessun test legge `dataset/`; la modifica non salta alcun test oggi in esecuzione (527 passati).
 - **Motivazione:** `pytest.ini` dichiarava i test `real_data` esclusi dalla suite di default, ma niente lo imponeva.
 - **Collegamenti:** D-16, D-61. **Serve entro:** F3.
+- **Nota (2026-12-13, F10 passo 9, il testo sopra resta invariato):** `tests/test_f10_c15_real.py` (passo 9a, decisione
+  (c) del 2026-12-10) è marcato `real_data` e si esegue solo con `--real-data`. Verifica C15 (D-72) sulle 22 macchine di
+  valutazione con il solo numero di righe di `train` e `test`, e fallisce se si apre un file di label. Eseguito
+  dall'utente in 9b (2026-12-12) e di nuovo il 2026-12-13 prima del commit di 9e: «C15: 22 macchine eval, 176
+  controlli superati; train più corto 23687 righe». Non si sono lanciati `tests/test_manifest_real.py` e la parità,
+  che leggono le label delle macchine eval.
 
 ### D-63 · Segmenti e scaler in `legacy2`; finestre della loss di early stopping — APPROVATA · 2026-11-10
 - **Decisione:**

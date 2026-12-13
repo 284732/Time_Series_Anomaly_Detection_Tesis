@@ -212,7 +212,7 @@ def test_configs_pass_verify_files_with_an_in_memory_registry(cfgs):
 
 def check_registered_configs(root, cfgs):
     """(9c) Voci del registro reale: name, config e config_sha256 uguali a quelli dei file generati. Lo stato completo
-    del registro (code, piani, complete) lo fissa solo ``check_registry_at_9c`` in ``test_f10_official_plans.py``."""
+    del registro (code, piani, complete) lo fissa solo ``check_registry_at_9e`` in ``test_f10_official_plans.py``."""
     real = frozen.load_registry(root)
     got = [(e.name, e.config, e.config_sha256) for e in real.experiments]
     want = [(c.name, f"configs/experiments/official/{f}", cfgmod.config_sha256(c)) for f, c in cfgs.items()]

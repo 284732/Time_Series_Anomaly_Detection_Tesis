@@ -140,11 +140,12 @@ Sono realizzati, validati in `legacy2` con M1 e misurati con il protocollo canon
 - lo stadio di statistica e report.
 
 F9 (tuning) è chiusa il 2026-12-01: configurazioni selezionate in `configs/tuning/selected.yaml`, nota di chiusura nella
-sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F10 (congelamento), F11 (run ufficiali) e F12
-(pulizia). Le griglie di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
+sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F11 (run ufficiali) e F12 (pulizia). Le griglie
+di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
 `configs/models/`, che si unisce a ogni esperimento (D-41).
 
-F10 è in corso: piano approvato il 2026-12-02 (nota nella sezione F10 di `piano_operativo.md`, passi 0–9). Due
+F10 è chiusa il 2026-12-13 (piano approvato il 2026-12-02; note di chiusura del passo 9 e di F10 nella sezione F10 di
+`piano_operativo.md`). Due
 esperimenti ufficiali, `official` (τ = 0,02, primario) e `official_tau0` (livello τ = 0 di RQ1b), seed
 [42, 43, 44, 45, 46]; registro dei file congelati `configs/frozen/registry.yaml` (nota del 2026-12-02 su D-09). Le config
 ufficiali scrivono nello store `store_official/` (`paths.store_root`, escluso da git; nota del 2026-12-04 su D-09), non in
@@ -155,12 +156,25 @@ ufficiali scrivono nello store `store_official/` (`paths.store_root`, escluso da
 D-42, altri parametri del piano statistico in D-78; un solo piano di analisi per i due esperimenti. Nei testi nuovi τ
 indica `min_range` e il τ-b di Kendall si scrive r_K (D-78). Il passo 8 è chiuso il 2026-12-11 (nota di chiusura nella
 sezione F10 di `piano_operativo.md`); la prova generale su 2 macchine dev (8f, solo tempi, mai metriche) scrive in
-`store_dryrun/` (escluso da git). Resta il passo 9 (congelamento, compreso il codice).
+`store_dryrun/` (escluso da git).
+
+**Passo 9 di F10** (congelamento, chiuso il 2026-12-13; nota del 2026-12-13 su D-09): registro dei file congelati
+completo dal commit di 9e (`eb652e2`): config dei due esperimenti, piano di analisi, piano statistico e impronta del
+codice (albero `HEAD:src` e i file di `frozen.CODE_FILES`). Prossima fase: F11, con `scripts/f11_chain.ps1` (lancio,
+ripresa e condizioni nella nota del 2026-12-13 nella sezione F11 di `piano_operativo.md`).
+
+**Regola dopo F10 (decisione dell'utente del 2026-12-13):**
+- **durante F11**, dal lancio della catena fino alla fine di `stats` e `report`: nessun commit nel repository (tutti i
+  run ufficiali allo stesso commit);
+- **dopo F11**: non si modificano i file registrati, `configs/base.yaml`, `configs/models/` e i file dell'impronta; altri
+  file di `configs/` e di `scripts/` solo con una decisione dichiarata.
 
 **`kind: official` (passo 6 di F10, chiuso il 2026-12-04; note del 2026-12-04 su D-08, D-09, D-69, D-70, D-72, D-73).**
 `fit`, `analyze` e `stats` lo accettano **solo** con il registro dei file congelati `complete: true` e verificato
-(`src/utils/frozen.py`): finché il registro resta `complete: false` (fino all'ultimo commit del passo 9) ogni stadio
-`official` rifiuta. Protezioni, tutte con codice 2:
+(`src/utils/frozen.py`): il registro è `complete: true` dal commit di 9e; prima ogni stadio `official` rifiutava.
+Protezioni, tutte con codice 2:
+- codice uguale all'impronta registrata (`HEAD:src` e file di `frozen.CODE_FILES`), nessuna modifica non committata o
+  non tracciata sotto `src/` e in quei file;
 - albero git pulito; config, `configs/base.yaml` e `configs/models/` letti dalla radice del repository e confrontati
   con il registro;
 - solo macchine di valutazione (dev e senza ruolo rifiutate); `machine_role: eval` nel piano statistico;
@@ -173,11 +187,12 @@ sezione F10 di `piano_operativo.md`); la prova generale su 2 macchine dev (8f, s
 Le config ufficiali stanno in `configs/experiments/official/` (C1); `stats.name` del piano ufficiale non può essere
 `official`. Gli stadi esplorativi non leggono mai il registro.
 
-**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-09):**
+**Decisioni nel registro `docs/decisioni.md` (stato al 2026-12-13):**
 - **approvate:** D-01…D-26, D-30, D-32…D-34, D-36…D-46, D-50…D-78 (D-42 e D-78 il 2026-12-09);
-- **aperte:** nessuna (restano i punti aperti (a)–(c) del passo 9 di F10 in `piano_operativo.md`, che non sono voci
-  del registro);
-- D-31 è sostituita da D-32.
+- **aperte:** nessuna (i punti aperti (a)–(c) del passo 9 di F10, che non erano voci del registro, sono decisi il
+  2026-12-10 e realizzati nel passo 9);
+- D-31 è sostituita da D-32;
+- gli ID D-27…D-29, D-35 e D-47…D-49 non compaiono nel registro.
 
 ## 4. Protezione di dataset, risultati e configurazioni storiche
 

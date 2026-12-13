@@ -1867,6 +1867,120 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
       `3895cf9` (fuori da F10) eseguiti solo i test nuovi delle figure.
     - **Restano per il passo 9:** congelamento del codice con hash indipendenti dai fine riga (decisione (a)), test
       `real_data` per C15 (decisione (c)), i tre commit di congelamento e `complete: true` all'ultimo.
+  - **Nota di chiusura del passo 9 (2026-12-13; decisioni dell'utente del 2026-12-10 e del 2026-12-11; nota del
+    2026-12-13 su D-09):** passo completato in sottopassi (suddivisione decisa dall'utente il 2026-12-11, non scritta
+    prima in questo piano), ciascuno rivisto e approvato.
+    - **Commit:**
+      - 9a `358f926`: impronta del codice nel registro (formato 2, blocco `code`) in `src/utils/frozen.py` e
+        `git_command` pubblico in `src/utils/provenance.py`; test C15 su dati reali (`tests/test_f10_c15_real.py`,
+        marcato `real_data`); catena di lancio `scripts/f11_chain.ps1`; test `test_f10_code_freeze`, `test_f11_chain`,
+        `test_f10_resume_official`. Ultimo commit che tocca `src/`: `HEAD:src` = `894256cc…`;
+      - 9b (eseguito dall'utente il 2026-12-12, nessun commit): C15 superato (22 macchine eval, 176 controlli, train più
+        corto 23.687 righe); `scripts/make_data_hashes.py --check`: 84 file coincidenti;
+      - 9c `a0f57c8`: blocco `code` e config dei due esperimenti nel registro;
+      - 9c-bis `7a97f79`: la catena distingue un crash da «fit falliti» (deviazione sotto);
+      - 9d `d4f48a3`: piano di analisi nel registro;
+      - 9e `eb652e2`: piano statistico e `complete: true`. Prima del commit l'utente ha rilanciato C15 (2026-12-13):
+        esito identico a 9b;
+      - 9f: solo documenti (questa nota, la nota di chiusura di F10, la nota in F11, le note del 2026-12-13 su D-09,
+        D-44 e D-62, `CLAUDE.md`) e la docstring di `tests/test_f10_official_configs.py`.
+    - **Decisioni del 2026-12-10 (punti aperti sopra), come sono state applicate:** (a) codice congelato con l'impronta
+      del registro; (b) nessun run `official` su dati reali prima di `complete: true`, rispettata; (c) test `real_data`
+      per C15, scritto in 9a ed eseguito in 9b e prima del commit di 9e.
+    - **Decisioni del 2026-12-11 (utente, su raccomandazione di Claude Project):**
+      - **impronta:** albero git `HEAD:src` (comprende il punto d'ingresso `src/cli.py`) più i git id di
+        `configs/tuning/grid.yaml`, `configs/tuning/selected.yaml`, `configs/analysis/tuning.yaml` (decisione (a)) e
+        dei tre file aggiunti: `configs/dev_machines.yaml`, `configs/datasets/smd.yaml`, `requirements-lock.txt`
+        (`frozen.CODE_FILES`). Rifiutati anche i file ignorati sotto `src/` fuori da `__pycache__/`. Gli id git non
+        dipendono dai fine riga. All'avvio di `fit`, `analyze` e `stats` official, `frozen.verify` richiede id
+        registrati uguali a quelli di `HEAD` (`code_differences`) e nessuna modifica non committata o non tracciata
+        sotto `src/` e nei file dell'impronta (`code_worktree_problems`). Chiude anche il caso L5 del passo 7;
+      - **`scripts/f11_chain.ps1`:**
+        - `-From` ha il valore predefinito `fit_official` ed è validato contro l'elenco dei passi;
+        - modalità di simulazione con un interprete finto (`-Python`) e test di ordine, ripresa, codici d'uscita e
+          controlli iniziali;
+        - codice 1: si prosegue (regola rivista in 9c-bis); ogni altro codice ferma la catena;
+      - **fit falliti rifatti al rilancio:** accettato e dichiarato (nota del 2026-12-13 su D-44). Con `-From` la catena
+        salva prima l'elenco dei fit `failed` presenti nello store in `reports_local\f11\failed_before_<passo>.csv`.
+        `clean-tmp --break-stale-lock` con una config official e l'albero pulito è verificato in
+        `tests/test_f10_resume_official.py`;
+      - **suite completa dopo `complete: true`:** eseguita (sotto).
+    - **Verifica della codifica (9c, 2026-12-12):**
+      - nella forma della catena (`cmd.exe` con l'uscita rediretta su file) stdout e stderr di Python sono in cp1252;
+      - `src/cli.py` (`_safe_streams`) imposta già `errors="backslashreplace"`, quindi un carattere non rappresentabile
+        non ferma `fit` né `analyze`;
+      - nessuna correzione, `PYTHONIOENCODING` non impostato nella catena (decisione dell'utente);
+      - le suite lanciate da Claude Code fino a 9c giravano con `PYTHONIOENCODING=utf-8`, presente solo nel suo
+        ambiente e non in quello dell'utente; da 9c in poi sono state lanciate senza;
+      - il rischio che restava, un'eccezione imprevista chiusa con codice 1 e letta come «fit falliti», è chiuso da
+        9c-bis.
+    - **Registro dei file congelati al commit `eb652e2`** (`configs/frozen/registry.yaml`, formato 2, `complete: true`):
+
+      | voce | percorso | hash |
+      |---|---|---|
+      | config `official` | `configs/experiments/official/official.yaml` | `config_sha256` `dba6d7dbbbe37bdde785910cfafe53440a64e4ee7b2844fdda56551be36835a3` |
+      | config `official_tau0` | `configs/experiments/official/official_tau0.yaml` | `config_sha256` `3e50d0d0f1eda5bb4fbe8c2bf8390a9bbd60be21f2471ae78f23c6ad3a3508ed` |
+      | piano di analisi (entrambi) | `configs/analysis/official.yaml` | `plan_sha256` `be4999b2ff87fd7be7450e2a966897b9006114f52f6ac75b1314819c7b435c16` |
+      | piano statistico | `configs/stats/official.yaml` | `stats_plan_sha256` `8ddf0bbb40576ae401ca1ad50f5de68abcb22a4fbd464f725798162c16763731` |
+      | codice | `HEAD:src` | `894256ccfd2a69d4e3ec779fe489ff0c9b4fbe94` |
+      | | `configs/analysis/tuning.yaml` | `fd1d2c855a5b7321fb6833f78d520b04a0c7260a` |
+      | | `configs/datasets/smd.yaml` | `0e63c281ed40516b5e77dae279426d7c1e891cef` |
+      | | `configs/dev_machines.yaml` | `a62b8fa2600ed5b46343d1e1d4e3307eaf2549c3` |
+      | | `configs/tuning/grid.yaml` | `0f2fd60d9d57cd27466af2f8728a56408e6f319f` |
+      | | `configs/tuning/selected.yaml` | `1f09a8401cc1cf0349fc46776ba9feb454f904d9` |
+      | | `requirements-lock.txt` | `df743573dc35b20e945b18659925b5ba646de92d` |
+
+      Gli hash sono calcolati come in `frozen.verify_files` e `check_*` (config caricata dalla radice; piani con i
+      rispettivi `load_*`). `plan_sha256` e `config_sha256` sono uguali agli `inputs` del piano statistico.
+    - **Test:**
+      - suite al commit di 9e: 4405 superati, 4 saltati, tutti `real_data` senza `--real-data`
+        (`test_f10_c15_real.py`, `test_manifest_real.py` modulo e caso, `test_real_data_gate.py`), 1 avviso noto;
+      - prove di difetto per ogni controllo del registro, tutte rilevate;
+      - nessun aumento di versione nel passo (FIT 1, ANALYSIS 4, STATS 8, REPORT 4); `fit_key`, `analysis_id`,
+        `stats_id`, snapshot F1 e golden invariati.
+    - **Deviazioni dichiarate:**
+      - 9a: `scripts/f11_chain.ps1` scritto prima del suo test; le modifiche a `src/utils/frozen.py` scritte prima dei
+        test, poi tolte per mostrarli fallire e rimesse;
+      - controlli R4 sul registro reale riscritti tre volte, per fissare lo stato di ciascun sottopasso:
+        - 9c: controllo del registro vuoto sostituito da `check_registry_at_9c`; `test_f10_official_configs.py`
+          confronta solo `name`, `config` e `config_sha256`;
+        - 9d: `check_registry_at_9d`;
+        - 9e: `check_registry_at_9e`; `verify(ROOT)` ora deve passare, prima doveva rifiutare con «non completo»; la
+          prova con monkeypatch è capovolta (`complete: false` → «non completo»);
+      - 9c-bis: la regola del 2026-12-11 «codice 1: si prosegue» diventa: si prosegue solo se il log del passo contiene
+        esattamente una riga di riepilogo valida della CLI con K ≥ 1 fit falliti. Altrimenti è un crash: riga
+        «STOP at <passo> exit=1 crash» in `chain_status.txt` e uscita con codice 5, che la CLI non usa. La riga END di
+        ogni passo annota `run=<id> failed=<K>` oppure `summary=missing`, anche con codice 0 (solo annotazione).
+        Nessun controllo bloccante sullo store. Toccati solo `scripts/f11_chain.ps1` e i test, fuori dall'impronta;
+      - dati reali: in 9b e 9e solo C15; `tests/test_manifest_real.py` e la parità non lanciati, perché leggono le
+        label delle macchine eval;
+      - 9f: corretta la docstring di `tests/test_f10_official_configs.py` (`check_registry_at_9c` → `check_registry_at_9e`),
+        non aggiornata da 9d.
+    - **Limiti noti:**
+      - `scripts/` (compresa `f11_chain.ps1`) e `tests/` sono fuori dall'impronta: li tracciano solo l'albero pulito e il
+        commit registrato nella provenance di ogni run;
+      - i due piani sono congelati di fatto da 9c (i loro hash erano già negli `inputs` del piano statistico), anche se
+        nel registro entrano in 9d e 9e;
+      - dal commit di 9e, con l'albero pulito, gli stadi official non rifiutano più: che F11 parta solo dopo 9f lo
+        garantisce la procedura, non il codice. Anche il controllo che nessun test scriva in `store_official/` è solo
+        di procedura (`store_official/` e `reports_local/f11/` assenti prima e dopo la suite);
+      - il registro è stato scritto da script una tantum, conservati con le loro uscite in `reports_local/f10/9c/`,
+        `9d/`, `9e/` (esclusi da git).
+  - **Nota di chiusura di F10 (2026-12-13):** F10 è chiusa con il commit di 9f; passi 0–9 completati (note sopra).
+    - **Congelati nel registro:** config dei due esperimenti ufficiali, piano di analisi, piano statistico e codice.
+    - **Verifiche senza risultati ufficiali:**
+      - prova completa su dati sintetici con `kind: official` (8d);
+      - prova generale su 2 macchine dev, solo tempi (8f);
+      - C15 sulle 22 macchine eval con il solo numero di righe: 9b (2026-12-12) e rilancio dell'utente del 2026-12-13
+        prima del commit di 9e, con esito identico.
+    - **Regola dopo F10 (decisione dell'utente del 2026-12-13):**
+      - durante F11, dal lancio della catena fino alla fine di `stats` e `report`: nessun commit nel repository (tutti i
+        run ufficiali allo stesso commit);
+      - dopo F11: non si modificano i file registrati, `configs/base.yaml`, `configs/models/` e i file dell'impronta;
+        altri file di `configs/` e di `scripts/` solo con una decisione dichiarata.
+
+      Una modifica di `src/`, di un file dell'impronta o di un file registrato fa rifiutare ogni stadio official.
+    - **Prossima fase:** F11 (nota del 2026-12-13 in F11).
   - **Rischi:** costo di VUS-PR oltre entrambe le soglie (stop); più casi di D-44 nell'esperimento τ = 0 (le esclusioni
     di un blocco di RQ1b valgono per entrambi gli esperimenti); ultime cifre di `d_eff` dipendenti dai thread (BLAS
     nella covarianza; thread registrati in `run.json`; superato dallo scostamento del passo 3); golden di F6, F7 e del report da rigenerare in passi separati,
@@ -1894,6 +2008,52 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   volta; totale dei due esperimenti 33,7–40,8 h (37,1–44,9 h con il 10% di margine, 42,1–51,0 h con il 25%).
 - **Condizione di lancio (2026-12-11, da F10 passo 8e):** repository non spostato in una cartella con percorso più lungo
   di quello attuale (percorso più lungo delle uscite di `stats` 207/250 caratteri, `MAX_STATS_PATH_CHARS`).
+- **Nota (2026-12-13, da F10 passo 9f): lancio e ripresa.** Comandi in PowerShell dalla radice del repository, con
+  `$py = "C:\Users\predi\venvs\smd_m1\Scripts\python.exe"`.
+  - **Sequenza:** `scripts/f11_chain.ps1` esegue `fit` e `analyze` di `official`, poi `fit` e `analyze` di
+    `official_tau0`. `stats` e `report` si lanciano a parte, dopo la catena.
+  - **Comando** (albero pulito, nessuna variabile `*_NUM_THREADS`, `reports_local\f11` assente):
+    `powershell -ExecutionPolicy Bypass -File scripts\f11_chain.ps1`
+  - **Durata:** stima della nota di 8f 33,7–40,8 h senza margine, 42,1–51,0 h con il 25% (`stats` compreso). Le date
+    reali di inizio e fine stanno nella provenance dei run e in `chain_status.txt`.
+  - **Condizioni di lancio:**
+    - schermo sempre acceso quando il PC è collegato all'alimentazione e coperchio aperto (sospetto di rallentamento a
+      schermo spento in F9);
+    - piano di alimentazione senza sospensione;
+    - aggiornamenti di Windows in pausa;
+    - almeno 30 GB liberi (estremo alto della condizione «almeno 25–30 GB» del passo 8 di F9, calcolata per 3
+      esperimenti; con 2 esperimenti circa 13,8 GB di fit, nota del 2026-12-02 sopra);
+    - nessuna variabile `*_NUM_THREADS`;
+    - un run alla volta, nessun altro carico;
+    - repository non spostato (condizione sopra);
+    - nessun commit nel repository dal lancio della catena fino alla fine di `stats` e `report` (regola dopo F10,
+      nota di chiusura di F10).
+  - **Controllo da remoto:**
+    - `reports_local\f11\chain_status.txt`: righe CHAIN, START, END con `exit=` e `run=<id> failed=<K>` o
+      `summary=missing`, STOP, DONE;
+    - un log per passo: `<passo>.log`; una ripresa scrive `<passo>.2.log` e non sovrascrive.
+  - **Codice d'uscita della catena:**
+    - 0: tutti i passi con 0;
+    - 1: almeno un passo con fit falliti (D-44);
+    - 5: crash;
+    - 2, 3, 4, 130: il codice del passo che ha fermato la catena;
+    - 2 anche se un controllo iniziale non passa.
+  - **Ripresa dopo un arresto** (crash, riavvio, STOP):
+    1. leggere `chain_status.txt` e il log del passo;
+    2. se il passo rifiuta per un lock rimasto da un processo non attivo (codice 3):
+       `& $py -m src.cli clean-tmp <config del passo> --break-stale-lock`, con la config ufficiale del passo
+       (`configs/experiments/official/official.yaml` o `official_tau0.yaml`; lo store è lo stesso). Rompe il lock,
+       pulisce `tmp/` e lo annota nel registro del run. Senza il flag `clean-tmp` rifiuta uno store con il lock
+       rimasto, e con lo store libero pulisce le cartelle temporanee orfane;
+    3. rilanciare con `powershell -ExecutionPolicy Bypass -File scripts\f11_chain.ps1 -From <passo>` (`fit_official`,
+       `analyze_official`, `fit_official_tau0`, `analyze_official_tau0`). La catena salva prima
+       `failed_before_<passo>.csv`. `fit` riusa i fit official completi e rifà quelli mancanti e quelli `failed` (nota
+       del 2026-12-13 su D-44); `analyze` riparte da capo.
+  - **Dopo la catena** (gli `analysis_id` sono nella riga di riepilogo dei log di `analyze`; gli ingressi si
+    riconoscono dal nome dell'esperimento, l'ordine dei `--input` non conta):
+    `& $py -m src.cli stats configs/stats/official.yaml --input configs/experiments/official/official.yaml <analysis_id official> --input configs/experiments/official/official_tau0.yaml <analysis_id official_tau0>`,
+    poi `& $py -m src.cli report store_official/stats/<stats_id> --out <cartella nuova>` (lo `stats_id` è nella riga
+    «statistiche <stats_id> pubblicate in …»).
 - **Completata quando:** IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 sono generati dal piano congelato e da un commit noto; il registro è aggiornato.
 - **Rischi:** un fit fallito si gestisce secondo la regola di esclusione congelata, non decidendo dopo.
 - **Impatto sui risultati:** sono i risultati.
@@ -1938,8 +2098,8 @@ Vincoli aggiuntivi: F3 richiede D-51 (D-31 è sostituita da D-32); F7 richiede D
 
 - **Si può interrompere in qualunque punto:** fino a M1 nessun risultato cambia e la pipeline storica resta intatta. Ogni fase è un branch e un commit separato, su tua richiesta.
 - **`CLAUDE.md` va aggiornato tre volte:** in F0 (riconciliazione, D-02), dopo M1 (la nuova pipeline diventa quella di riferimento) e dopo F8 (il protocollo canonico cambia). Ogni nuova decisione si registra prima in `docs/decisioni.md`. *(2026-11-25: fatti tutti e tre; il terzo alla chiusura di F8.)*
-- **Stato (2026-12-02):** F0–F9 e M1 chiuse; F10 in corso (piano approvato il 2026-12-02). *(Prima: «Stato
-  (2026-11-26): F0–F7, M1 e F8 chiuse; F9 in corso (piano approvato il 2026-11-26).»)*
+- **Stato (2026-12-13):** F0–F10 e M1 chiuse; prossima F11. *(Prima: «Stato (2026-12-02): F0–F9 e M1 chiuse; F10 in
+  corso (piano approvato il 2026-12-02).»)*
 - **Dimensioni relative:** F1, F4 e F6 sono le fasi più delicate; F2 e F7 sono le più lunghe da scrivere ma le meno rischiose; F3 e F5 stanno nel mezzo.
 
 ## Cosa serve per partire
