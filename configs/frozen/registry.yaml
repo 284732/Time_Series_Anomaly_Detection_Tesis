@@ -8,10 +8,12 @@
 # e le config dei due esperimenti ufficiali (config_sha256 calcolato come in frozen.verify_files).
 # Passo 9d (2026-12-12): scritto per entrambi gli esperimenti il piano di analisi configs/analysis/official.yaml
 # (plan_sha256 calcolato come in frozen.verify_files e frozen.check_analysis_plan, uguale agli inputs del piano
-# statistico). Mancano: piano statistico (9e), complete: true (commit di 9e, con il piano statistico; 9f solo
-# documenti).
+# statistico).
+# Passo 9e (2026-12-12): scritti il piano statistico configs/stats/official.yaml (stats_plan_sha256 calcolato come in
+# frozen.verify_files e frozen.check_stats_plan; inputs uguali agli esperimenti registrati) e complete: true.
+# Registro completo: nessuna voce si aggiunge più; 9f solo documenti; F11 si lancia dopo il commit di 9f.
 format: 2
-complete: false
+complete: true
 code:
   src_tree: 894256ccfd2a69d4e3ec779fe489ff0c9b4fbe94
   files:
@@ -32,4 +34,6 @@ experiments:
   config_sha256: 3e50d0d0f1eda5bb4fbe8c2bf8390a9bbd60be21f2471ae78f23c6ad3a3508ed
   analysis_plan: configs/analysis/official.yaml
   plan_sha256: be4999b2ff87fd7be7450e2a966897b9006114f52f6ac75b1314819c7b435c16
-stats_plan: null
+stats_plan:
+  path: configs/stats/official.yaml
+  stats_plan_sha256: 8ddf0bbb40576ae401ca1ad50f5de68abcb22a4fbd464f725798162c16763731

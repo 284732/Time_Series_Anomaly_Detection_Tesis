@@ -12,7 +12,8 @@ Controlli 1–13 del piano del passo 8 (§3), più i requisiti dell'utente per 8
     uguali a quelli dei file generati;
   * (R4) registro dei file congelati invariato; dal passo 9c fissato nello stato di 9c (code e config scritti, piani
     nulli, complete false: deviazione dichiarata), dal passo 9d nello stato di 9d (piano di analisi e plan_sha256 su
-    entrambe le voci, piano statistico nullo, complete false: deviazione dichiarata, ``check_registry_at_9d``).
+    entrambe le voci, piano statistico nullo, complete false: deviazione dichiarata), dal passo 9e nello stato finale
+    (piano statistico registrato, complete true: deviazione dichiarata, ``check_registry_at_9e``).
 I valori attesi sono trascritti qui dalle voci (D-36, D-37, D-42, D-44, D-78) come doppio controllo delle costanti del
 generatore. Ogni controllo sui file veri ha la sua prova di difetto. Sola lettura di config: nessun dato né store.
 """
@@ -218,24 +219,25 @@ def check_inputs_hashes(data, root):
     assert data["inputs"] == want
 
 
-def expected_registry_at_9d(root):
-    """Registro atteso dopo il passo 9d: impronta del codice del repository vero (una copia di configs/ non è un
-    repository git), le due config con config_sha256 ricalcolato da ``root``, lo stesso piano di analisi su entrambe
-    le voci con plan_sha256 ricalcolato dal file di ``root`` (non letto dal registro), piano statistico nullo,
-    complete false."""
+def expected_registry_at_9e(root):
+    """Registro atteso dopo il passo 9e (stato finale): impronta del codice del repository vero (una copia di
+    configs/ non è un repository git), le due config con config_sha256 ricalcolato da ``root``, lo stesso piano di
+    analisi su entrambe le voci e il piano statistico, con plan_sha256 e stats_plan_sha256 ricalcolati dai file di
+    ``root`` (non letti dal registro), complete true."""
     psha = ap.plan_sha256(ap.load_analysis_plan(root / AN_REL))
-    return {"format": 2, "complete": False, "code": frozen.code_fingerprint(ROOT).as_dict(),
+    ssha = sp.stats_plan_sha256(sp.load_stats_plan(root / ST_REL))
+    return {"format": 2, "complete": True, "code": frozen.code_fingerprint(ROOT).as_dict(),
             "experiments": [{"name": n, "config": f"{ODIR_REL}/{f}",
                              "config_sha256": cfgmod.config_sha256(frozen.load_experiment(root, root / ODIR_REL / f)),
                              "analysis_plan": AN_REL, "plan_sha256": psha} for n, f in EXPERIMENTS.items()],
-            "stats_plan": None}
+            "stats_plan": {"path": ST_REL, "stats_plan_sha256": ssha}}
 
 
-def check_registry_at_9d(root):
-    """(12, R4; deviazioni dichiarate ai passi 9c e 9d) Stato completo del registro dei file congelati dopo 9d: è
+def check_registry_at_9e(root):
+    """(12, R4; deviazioni dichiarate ai passi 9c, 9d e 9e) Stato completo del registro dei file congelati dopo 9e: è
     l'unico controllo dello stato intero (test_f10_official_configs.py confronta solo name, config e config_sha256)."""
     frozen.load_registry(root)
-    assert load_yaml_strict(frozen.registry_path(root)) == expected_registry_at_9d(root)
+    assert load_yaml_strict(frozen.registry_path(root)) == expected_registry_at_9e(root)
 
 
 # ------------------------------------------------------------------ 1. file = uscita del generatore
@@ -448,9 +450,9 @@ def test_exclusions_equal_d44_table(data):
     assert data["exclusions"] == EXCLUSIONS_D44
 
 
-# ------------------------------------------------------------------ 12. registro (R4, stato del passo 9d)
-def test_registry_at_9d():
-    check_registry_at_9d(ROOT)
+# ------------------------------------------------------------------ 12. registro (R4, stato del passo 9e)
+def test_registry_at_9e():
+    check_registry_at_9e(ROOT)
 
 
 # ------------------------------------------------------------------ R1: solo file di configurazione
@@ -612,12 +614,20 @@ def _alter_plan_sha(raw):
     raw["experiments"][1]["plan_sha256"] = "0" * 64
 
 
-def _alter_plan_on_one_entry(raw):                            # registro valido: lo scarta solo il controllo
+def _alter_plan_on_one_entry(raw):                            # con il piano statistico: rifiutato da load_registry
     raw["experiments"][1].update(analysis_plan=None, plan_sha256=None)
 
 
-def _alter_stats_plan_early(raw):                             # stato da 9e senza complete: registro valido
-    raw["stats_plan"] = {"path": ST_REL, "stats_plan_sha256": sp.stats_plan_sha256(sp.load_stats_plan(ROOT / ST_REL))}
+def _alter_stats_sha(raw):                                    # registro valido: lo scarta solo il controllo
+    raw["stats_plan"]["stats_plan_sha256"] = "0" * 64
+
+
+def _alter_not_complete(raw):                                 # stato da 9e con complete false: registro valido
+    raw["complete"] = False
+
+
+def _alter_complete_without_stats_plan(raw):                  # rifiutato da load_registry, quindi dal controllo
+    raw["stats_plan"] = None
 
 
 def _alter_code(raw):
@@ -629,14 +639,12 @@ def _alter_config_sha(raw):
     raw["experiments"][0]["config_sha256"] = "0" * 64
 
 
-def _alter_complete(raw):                                     # stato da 9e senza piano statistico: rifiutato da
-    raw["complete"] = True                                    # load_registry, quindi anche dal controllo
-
-
 @pytest.mark.parametrize("alter, error", [(_alter_plan_sha, AssertionError),
-                                          (_alter_plan_on_one_entry, AssertionError),
-                                          (_alter_stats_plan_early, AssertionError),
-                                          (_alter_complete, frozen.FrozenError), (_alter_code, AssertionError),
+                                          (_alter_plan_on_one_entry, frozen.FrozenError),
+                                          (_alter_stats_sha, AssertionError),
+                                          (_alter_not_complete, AssertionError),
+                                          (_alter_complete_without_stats_plan, frozen.FrozenError),
+                                          (_alter_code, AssertionError),
                                           (_alter_config_sha, AssertionError)])
 def test_defect_registry_altered(tmp_path, alter, error):
     root = _copy_configs(tmp_path)
@@ -644,11 +652,11 @@ def test_defect_registry_altered(tmp_path, alter, error):
     alter(raw)
     _write(frozen.registry_path(root), raw)
     with pytest.raises(error):
-        check_registry_at_9d(root)
+        check_registry_at_9e(root)
 
 
 def test_registry_copy_passes_the_check(tmp_path):
-    check_registry_at_9d(_copy_configs(tmp_path))             # controllo: la copia inalterata passa
+    check_registry_at_9e(_copy_configs(tmp_path))             # controllo: la copia inalterata passa
 
 
 def test_defect_exclusions_differ(data):

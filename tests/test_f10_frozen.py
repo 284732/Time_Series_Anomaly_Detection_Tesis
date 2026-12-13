@@ -5,8 +5,9 @@ F10 passo 6a: registro dei file congelati (``configs/frozen/registry.yaml``, ``s
 Repository sintetico in ``tmp_path`` con la propria copia di ``configs/base.yaml`` e ``configs/models``, due
 esperimenti ``official`` / ``official_tau0`` (da una config di tuning; ``training`` e i parametri di ``pca`` ereditati
 da ``base.yaml`` e da ``configs/models/pca.yaml``, così le due sorgenti entrano nello hash), un piano di analisi e un
-piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (valido, non completo; dal passo 9c impronta del codice uguale a HEAD e config_sha256
-coerenti; dal passo 9d piano di analisi coerente e accettato dal controllo di analyze; con prove di difetto), registro assente, non completo, malformato, hash diversi
+piano statistico; nessun dato letto, nessun fit. Una sola radice: tutto si risolve da ``repo_root`` (6a-bis). Coperti: registro reale (dal passo 9c impronta del codice uguale a HEAD e config_sha256 coerenti; dal passo 9d
+piano di analisi coerente e accettato dal controllo di analyze; dal passo 9e completo, verify superato e piano
+statistico accettato dal controllo di stats; con prove di difetto), registro assente, non completo, malformato, hash diversi
 per ogni tipo di file, incoerenza tra ``inputs`` del piano statistico e registro, controlli propri degli stadi,
 nessun import di torch, registro fuori dai moduli che calcolano le identità.
 """
@@ -98,14 +99,76 @@ def _set_registry(root: Path, data) -> None:
     _write_yaml(frozen.registry_path(root), data)
 
 
-# ---------------------------------------------------------------- registro reale
-def test_real_registry_is_valid_not_complete_and_consistent():
+# ---------------------------------------------------------------- registro reale (completo dal passo 9e)
+def test_real_registry_is_complete_and_verify_passes():
+    """Dal passo 9e (deviazione dichiarata: fino a 9d si attendeva il rifiuto «non completo») il registro reale è
+    completo e ``verify`` passa: file registrati, inputs del piano statistico, impronta e copia di lavoro di src/."""
     reg = frozen.load_registry(ROOT)
-    assert reg.complete is False
+    assert reg.complete is True and reg.stats_plan is not None and reg.code is not None
     assert cfgmod.load_yaml_strict(frozen.registry_path(ROOT))["format"] == 2      # passo 9a
-    frozen.verify_files(ROOT, reg)                       # voci non nulle coerenti con i file (code e config dal 9c)
+    frozen.verify_files(ROOT, reg)
+    assert frozen.verify(ROOT) == reg
+
+
+def _verify_with(monkeypatch, reg):
+    """``verify(ROOT)`` con il registro ``reg`` al posto di quello letto dal file (solo in memoria)."""
+    monkeypatch.setattr(frozen, "load_registry", lambda root: reg)
+    return frozen.verify(ROOT)
+
+
+def test_defect_real_registry_not_complete_is_refused(monkeypatch):
+    """Prova di difetto del controllo positivo: lo stesso registro con complete=False è rifiutato come non completo."""
+    import dataclasses
+    reg = frozen.load_registry(ROOT)
     with pytest.raises(frozen.FrozenError, match="non completo"):
-        frozen.verify(ROOT)
+        _verify_with(monkeypatch, dataclasses.replace(reg, complete=False))
+
+
+def test_defect_real_registry_stats_plan_sha_differs(monkeypatch):
+    import dataclasses
+    reg = frozen.load_registry(ROOT)
+    s = reg.stats_plan
+    alt = dataclasses.replace(reg, stats_plan=dataclasses.replace(
+        s, stats_plan_sha256=_last_digit_changed(s.stats_plan_sha256)))
+    with pytest.raises(frozen.FrozenError, match="stats_plan_sha256"):
+        _verify_with(monkeypatch, alt)
+
+
+def test_defect_real_registry_inputs_differ(monkeypatch):
+    """Registro con il solo esperimento official: gli inputs del piano statistico ne dichiarano due (D-73 P6)."""
+    import dataclasses
+    reg = frozen.load_registry(ROOT)
+    with pytest.raises(frozen.FrozenError, match="D-73 P6"):
+        _verify_with(monkeypatch, dataclasses.replace(reg, experiments=reg.experiments[:1]))
+
+
+def test_defect_real_registry_complete_without_code(tmp_path):
+    """complete: true senza blocco code: lo rifiuta load_registry (dal file: un dataclass in memoria non passa da
+    parse_registry)."""
+    raw = cfgmod.load_yaml_strict(frozen.registry_path(ROOT))
+    assert raw["complete"] is True
+    raw["code"] = None
+    _set_registry(tmp_path, raw)
+    with pytest.raises(frozen.FrozenError, match="blocco code"):
+        frozen.load_registry(tmp_path)
+
+
+def test_real_registry_stats_plan_passes_the_stats_check():
+    """Il piano statistico ufficiale supera ``check_stats_plan``, il controllo di ``stats`` official."""
+    reg = frozen.load_registry(ROOT)
+    plan = sp.load_stats_plan(ROOT / STATS)
+    s = frozen.check_stats_plan(reg, plan, ROOT)
+    assert (s.path, s.stats_plan_sha256) == (STATS, sp.stats_plan_sha256(plan))
+
+
+def test_defect_real_registry_stats_plan_differs_from_the_plan_in_use():
+    """Prova di difetto del controllo di stats: piano in uso diverso in un solo valore (n_boot)."""
+    reg = frozen.load_registry(ROOT)
+    raw = cfgmod.load_yaml_strict(ROOT / STATS)
+    raw["rq2"]["ci"]["n_boot"] += 1
+    plan = sp.validate_stats_plan(raw)
+    with pytest.raises(frozen.FrozenError, match="stats_plan_sha256"):
+        frozen.check_stats_plan(reg, plan, ROOT)
 
 
 # ---------------------------------------------------------------- registro reale dal passo 9c
@@ -176,18 +239,6 @@ def test_defect_real_registry_plan_sha_differs():
         _last_digit_changed(e.plan_sha256))),))
     with pytest.raises(frozen.FrozenError, match="plan_sha256"):
         frozen.verify_files(ROOT, alt)
-
-
-def test_defect_complete_real_registry_is_not_refused_as_incomplete(monkeypatch):
-    """Prova di difetto del rifiuto per complete: false: con lo stesso registro e complete=True il messaggio «non
-    completo» sparisce (verify può ancora rifiutare per altre ragioni, per esempio l'albero modificato)."""
-    import dataclasses
-    reg = frozen.load_registry(ROOT)
-    monkeypatch.setattr(frozen, "load_registry", lambda root: dataclasses.replace(reg, complete=True))
-    try:
-        frozen.verify(ROOT)
-    except frozen.FrozenError as exc:
-        assert "non completo" not in str(exc)
 
 
 def test_frozen_error_is_a_config_error_and_maps_to_exit_code_2():
