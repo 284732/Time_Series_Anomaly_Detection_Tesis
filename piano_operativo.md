@@ -2057,6 +2057,94 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
 - **Completata quando:** IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 sono generati dal piano congelato e da un commit noto; il registro è aggiornato.
 - **Rischi:** un fit fallito si gestisce secondo la regola di esclusione congelata, non decidendo dopo.
 - **Impatto sui risultati:** sono i risultati.
+- **Nota di chiusura (2026-12-17): F11 completata.** Run lanciati dall'utente. Fatti verificati in sola lettura su
+  `reports_local/f11/` (`chain_status.txt`, log dei passi, `stats.log`, `report.log`), `store_official/registry.csv`,
+  `meta.json` dei fit, `run.json` delle analisi e `run_info.json` di `stats`; preparazione e condizioni sono
+  dichiarazioni dell'utente, non registrate in un file. Nessuna metrica, tabella o file del report aperti.
+  - **Preparazione (utente, 2026-12-13):** PC riavviato prima dei controlli; dalla radice, in PowerShell: `HEAD`
+    `7395cf8` (= `origin/main`); `git status --porcelain --untracked-files=all` vuoto prima e dopo i controlli con
+    Python; nessuna variabile `*_NUM_THREADS`; `store_official/` e `reports_local\f11` assenti; 93,4 GB liberi su C:;
+    nessun processo python; `frozen.verify(Path.cwd())` con `complete` vero; `scripts/make_data_hashes.py --check`:
+    84 file coincidenti. Riscontri nei file: `reports_local\f11` e `store_official/` creati al lancio (17:22:57 e
+    17:23:05, date di creazione del file system); `dirty` falso in tutte le righe del registro dei run e nei 1276
+    `meta.json`; `thread_env` nullo e `torch_num_threads` 4 in tutti i fit e nelle due analisi.
+  - **Condizioni (utente):** alimentazione da rete con schermo e sospensione «Mai», ibernazione «Mai», coperchio «Non
+    intervenire» (`powercfg /qh`, valori CA 0x00000000), coperchio aperto durante la catena, modalità «Massime
+    prestazioni»; PC non usato durante la catena; repository non spostato. **Deviazione dalle condizioni di lancio:**
+    la pausa degli aggiornamenti di Windows non era disponibile (Windows 10, fuori supporto); al suo posto connessione
+    a consumo, riavvio automatico disattivato e modalità aereo durante la catena, dopo il controllo dell'avvio; nessun
+    aggiornamento installato.
+  - **Catena** (`scripts/f11_chain.ps1`): un solo lancio, nessuna ripresa (una sola riga CHAIN, nessun
+    `<passo>.2.log`, nessun `failed_before_<passo>.csv`); orari locali (UTC+1), `run_id` in UTC:
+
+    | passo | inizio → fine | durata | run | esito |
+    |---|---|---|---|---|
+    | `fit_official` | 2026-12-13 17:22:57 → 2026-12-14 01:21:20 | 7:58:23 (7,97 h) | `20261213T162305-42de70f8` | exit 0; 638 fit, 0 falliti |
+    | `analyze_official` | 01:21:20 → 03:13:30 | 1:52:10 (1,87 h) | `20261214T002138-a688c39d` | exit 0; analisi `4f0321e440bf` |
+    | `fit_official_tau0` | 03:13:30 → 11:12:59 | 7:59:29 (7,99 h) | `20261214T021342-571c7ea0` | exit 0; 638 fit, 0 falliti |
+    | `analyze_official_tau0` | 11:12:59 → 13:08:01 | 1:55:02 (1,92 h) | `20261214T101319-2999b3c7` | exit 0; analisi `e08935dfa84a` |
+
+    `DONE exit=0` (2026-12-14 13:08:01); catena 19:45:04 (19,75 h). Durate a muro da `chain_status.txt`; nel registro
+    dei run (started → completed) 7:58:11, 1:51:51, 7:59:15, 1:54:40. Le due analisi: righe `free` 269016, `thr`
+    2322452, `fits` 638 (`failed` 0), 22 macchine, righe NaN 0, righe legacy 0. Fit nello store: 1276, tutti
+    `complete`, `created_by.kind` `official`, nessuno con `nonfinite_loss`.
+  - **stats** (2026-12-17): `cmd.exe /d /c "$py -m src.cli stats configs/stats/official.yaml --input
+    configs/experiments/official/official.yaml 4f0321e440bf --input configs/experiments/official/official_tau0.yaml
+    e08935dfa84a > reports_local\f11\stats.log 2>&1"`; exit 0; statistiche `095439e92058`, run
+    `20261217T075054-bf4a6442`.
+    - Stati: rq2 `computable`, rq1a `computed`, rq1b `computed`, rq3 `computable`, rq4 `computed`. Per rq2 e rq3
+      `computable` è lo stato di esito positivo previsto dal codice (alternativa `not_computable`;
+      `src/stats/bootstrap.py:38`, `src/stats/rq3.py:105`, `:145`), non un calcolo mancante.
+    - Due avvisi attesi dal piano: nessuna correzione per molteplicità sulle 12 correlazioni di RQ3 (esplorativa);
+      potenza di RQ3.
+    - Durata a muro 25:15 (0,42 h): dalla creazione di `stats.log` (08:45:13,75) alla sua ultima scrittura
+      (09:10:29,15), 25:15,4; con gli orari arrotondati al secondo (08:45:13 → 09:10:29) risultano 25:16. Sono
+      metadati del file system: `run_info.json` registra solo la fine e il `run_id` (07:50:54 UTC) nasce dopo il primo
+      caricamento degli ingressi (`src/stats/run.py:284-291`). Nel registro dei run 12:37 (0,21 h; la riga `started`
+      segue anche il secondo caricamento, sotto lock).
+    - Uscite: `store_official/stats/095439e92058/`, con tabelle per rq1a, rq1b, rq2, rq3 e rq4 in `tables/` (e in
+      `sensitivity/tables/`), riscontrate solo dai nomi dei file.
+  - **report** (2026-12-17): `cmd.exe /d /c "$py -m src.cli report store_official/stats/095439e92058 --out
+    reports_local\f11\report > reports_local\f11\report.log 2>&1"`; exit 0; separatore comma; circa 22 s (date di
+    `report.log`).
+  - **Identità:** i 5 run al commit `7395cf8a0e2e044c1b6ad5c8a1c802d3efadb1aa`, `dirty` falso. Hash nel registro dei
+    run, uguali alle voci del registro dei file congelati (nota del 2026-12-13 su D-09):
+    - `fit`: `config_sha256` della config (`dba6d7db…` per `official`, `3e50d0d0…` per `official_tau0`),
+      `plan_sha256` vuoto;
+    - `analyze`: `config_sha256` della config e `plan_sha256` del piano di analisi (`be4999b2…`);
+    - `stats`: `config_sha256` vuoto per costruzione (`src/stats/run.py:298`) e hash del piano statistico
+      (`8ddf0bbb…`) nella colonna `plan_sha256`.
+
+    Nessun commit dal lancio della catena alla fine di `report` (`HEAD` ancora `7395cf8` il 2026-12-17).
+  - **Disco:** fit 13,91 GB (10⁹ byte); `store_official/` 13,99 GB.
+  - **Confronto con le stime** (durate a muro, perché anche le stime partono da tempi a muro; catena + `stats`
+    20,17 h, report escluso):
+    - nota di 8f (sezione F10, «Stima di F11»):
+      - fit per esperimento 14,63–17,30 h: reali 7,97 e 7,99 h (circa 55% dell'estremo basso);
+      - `analyze` 2,09–2,74 h: reali 1,87 e 1,92 h (89–92% dell'estremo basso);
+      - stima puntuale per esperimento, `official` 20,0 h e `official_tau0` 16,7 h: reali 9,84 e 9,91 h;
+      - `stats` 0,26–0,71 h: reale 0,42 h, dentro l'intervallo;
+      - totale con `stats` 33,7–40,8 h (42,1–51,0 h con il 25%): reale 20,17 h (60% dell'estremo basso);
+    - «Esecuzione» di F11 (passo 8 di F9), per esperimento:
+      - fit 9,26 h (principale), 11,57 h (× 1,25), 15,47–19,33 h (tetto di 100 epoche): reali 7,97 e 7,99 h (−14%
+        sulla principale);
+      - `analyze` 0,48–1,49 h (k = 0–8; il piano ufficiale ha k = 8): reali 1,87 e 1,92 h (+25% e +29% sull'estremo
+        alto); la stima non comprende VUS-PR né tutti i livelli di D-42 (fonte: «Confronto con le stime precedenti»
+        della nota di 8f);
+      - due esperimenti con k = 8 e fit × 1,25: 26,1 h (28,4 h con il 10%) contro 19,75 h di catena;
+      - disco 13,8 GB di fit per i due esperimenti (nota del 2026-12-02): reali 13,91 GB;
+    - cause degli scarti non analizzate (una sola misura per passo).
+  - **Log (forma):** in `fit_official.log` e `fit_official_tau0.log` 44 e 42 righe del logger sono unite a un
+    frammento di stdout del trainer, con l'a capo spostato più avanti (righe vuote); nei log di `analyze` nessuna.
+    Causa probabile, non verificata: stdout bufferizzato a blocchi quando è rediretto, stderr del logger senza buffer.
+    Nessun effetto sulla catena, che legge solo la riga di riepilogo. Debito in F12 (nota del 2026-12-17).
+  - **«Completata quando»: soddisfatto.**
+    - IC, decisioni RQ2 e analisi RQ1, RQ3 e RQ4 generati dal piano statistico congelato e dal commit `7395cf8`
+      (sopra; tabelle rq1a, rq1b, rq2, rq3, rq4 presenti).
+    - «Il registro è aggiornato»: il registro è quello dei run, `store_official/registry.csv` (D-70; è il «registro»
+      del piano dal 2026-11-09, `store/registry.csv` di F2 e della proposta §5.4): 5 run, ciascuno con una riga
+      `started` e una `completed`. Il registro dei file congelati (`configs/frozen/registry.yaml`) non si modifica.
+    - Note collegate: D-09 e D-44 (2026-12-17) in `docs/decisioni.md`.
 
 ### F12 — Pulizia (solo con la tua approvazione)
 - **Obiettivo:** un'unica pipeline e documentazione allineata.
@@ -2084,6 +2172,42 @@ D-53 approvata (2026-11-10): `.pyc` tolti dal tracciamento, `dataset/` resta tra
   - le cartelle e gli script della prova generale (`store_dryrun/`, `configs/experiments/f10_dryrun/`,
     `configs/stats/f10_dryrun.yaml`, `scripts/make_dryrun_plans.py`, `scripts/f10_dryrun_timings.py`) si archiviano o
     si tolgono insieme alla prova.
+- **Nota (2026-12-17, decisione dell'utente): impronta congelata fino alla consegna della tesi.**
+  - **Regola:** `src/` e gli altri file dell'impronta (`frozen.CODE_FILES`: `configs/analysis/tuning.yaml`,
+    `configs/datasets/smd.yaml`, `configs/dev_machines.yaml`, `configs/tuning/grid.yaml`,
+    `configs/tuning/selected.yaml`, `requirements-lock.txt`) restano congelati fino alla consegna della tesi, insieme
+    ai file registrati, `configs/base.yaml` e `configs/models/` (regola dopo F11, nota di chiusura di F10).
+  - **Motivo (verificato nel codice):**
+    - `frozen.verify` (`src/utils/frozen.py:317`) confronta l'impronta registrata con `HEAD` (`verify_files`, `:267`,
+      che chiama `code_differences` a `:312`; funzione a `:367`) e rifiuta modifiche non committate o non tracciate
+      (`code_worktree_problems`, `:386`); lo chiamano `check_official_start` (`:516`, `:523`) all'avvio di `fit`
+      (`src/pipeline/fit.py:285`) e di `analyze` (`src/pipeline/analyze.py:164`), e `stats`
+      (`src/stats/run.py:269`). Una modifica fa quindi rifiutare ogni stadio official, e i run di F11 non sarebbero
+      più ripetibili dal `HEAD`;
+    - la suite richiede `frozen.verify` valido sul repository reale:
+      `tests/test_f10_frozen.py::test_real_registry_is_complete_and_verify_passes` (`:103`, con `ROOT` = radice del
+      repository, `:33`) fallirebbe.
+  - **Debiti di F12 che toccano `src/`, registrati e rimandati a dopo la consegna:**
+    - deprecazione o rimozione di `src/data/dataset.py` (elenco dei file di F12);
+    - testo del messaggio degli AE non addestrati «patience=5» (`src/training/trainer.py`, nota del 2026-11-24);
+    - `analyze` con la tabella `thr` vuota, oppure validatore che rifiuta il piano (`src/pipeline/analyze.py` o
+      `src/utils/analysis_plan.py`, nota del 2026-11-27);
+    - `src/stats/concordance.py` e la funzione privata `src/stats/ranking.py::_classify` (note del 2026-12-11);
+    - il controllo comune del ruolo dev negli script di figure, se la funzione comune va in `src/` (note del
+      2026-12-11);
+    - la forma dei log dei passi di `fit` (nota del 2026-12-17 sotto).
+  - **Prima della consegna** F12 riguarda solo file fuori dall'impronta (per esempio `main.py`, `aggregate_results.py`,
+    `scripts/`, `tests/`, documenti; per gli altri file di `configs/` e di `scripts/` serve comunque una decisione
+    dichiarata, regola dopo F11), con un suo piano da approvare.
+- **Nota (2026-12-17, da F11): forma dei log di `fit`.** In `reports_local/f11/fit_official.log` e
+  `fit_official_tau0.log` 44 e 42 righe del logger sono unite a un frammento di stdout del trainer (6 per log dopo
+  «…(early stopping, patience=10)...», le altre dopo righe `Epoch [...]` o «Global random seed set to: …»), con l'a capo
+  spostato più avanti (righe vuote); nei log di `analyze` nessuna. Causa probabile, non verificata: `print` senza flush
+  (`src/training/trainer.py:100`) su stdout, bufferizzato a blocchi quando è rediretto, e logger su stderr senza buffer;
+  quindi nei log l'ordine tra le due fonti non è affidabile. Nessun effetto sui dati né sulla catena, che legge solo la
+  riga di riepilogo. Correzione possibile: stdout a buffer di riga nel CLI (accanto a `reconfigure` in
+  `src/cli.py:486-487`) oppure il passaggio del trainer al logger (proposta §5.5). Tocca `src/`: rimandata a dopo la
+  consegna (nota sopra).
 
 ---
 
@@ -2098,8 +2222,8 @@ Vincoli aggiuntivi: F3 richiede D-51 (D-31 è sostituita da D-32); F7 richiede D
 
 - **Si può interrompere in qualunque punto:** fino a M1 nessun risultato cambia e la pipeline storica resta intatta. Ogni fase è un branch e un commit separato, su tua richiesta.
 - **`CLAUDE.md` va aggiornato tre volte:** in F0 (riconciliazione, D-02), dopo M1 (la nuova pipeline diventa quella di riferimento) e dopo F8 (il protocollo canonico cambia). Ogni nuova decisione si registra prima in `docs/decisioni.md`. *(2026-11-25: fatti tutti e tre; il terzo alla chiusura di F8.)*
-- **Stato (2026-12-13):** F0–F10 e M1 chiuse; prossima F11. *(Prima: «Stato (2026-12-02): F0–F9 e M1 chiuse; F10 in
-  corso (piano approvato il 2026-12-02).»)*
+- **Stato (2026-12-17):** F0–F11 e M1 chiuse; prossima F12. *(Prima: «Stato (2026-12-13): F0–F10 e M1 chiuse; prossima
+  F11.»; ancora prima: «Stato (2026-12-02): F0–F9 e M1 chiuse; F10 in corso (piano approvato il 2026-12-02).»)*
 - **Dimensioni relative:** F1, F4 e F6 sono le fasi più delicate; F2 e F7 sono le più lunghe da scrivere ma le meno rischiose; F3 e F5 stanno nel mezzo.
 
 ## Cosa serve per partire

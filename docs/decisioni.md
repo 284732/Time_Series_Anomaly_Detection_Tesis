@@ -244,6 +244,15 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   - **Sezione promessa dalla nota del 2026-12-02** («le stesse voci si riportano in una sezione di questo registro alla
     chiusura di F10»): è questa nota. Dettagli, deviazioni e limiti nella nota di chiusura del passo 9, sezione F10 di
     `piano_operativo.md`.
+- **Nota (2026-12-17, F11, il testo sopra resta invariato): run ufficiali eseguiti con i file registrati.** Fit, analyze
+  e stats al commit `7395cf8`, albero pulito (`dirty` falso). Hash nel registro dei run `store_official/registry.csv`,
+  uguali alle voci della nota del 2026-12-13:
+  - `fit`: `config_sha256` della config, `plan_sha256` vuoto;
+  - `analyze`: `config_sha256` della config e `plan_sha256` del piano di analisi;
+  - `stats`: `config_sha256` vuoto per costruzione, hash del piano statistico nella colonna `plan_sha256`.
+
+  Run, `analysis_id` (`4f0321e440bf`, `e08935dfa84a`) e `stats_id` (`095439e92058`) nel registro dei run e nella nota
+  di chiusura di F11 (2026-12-17) in `piano_operativo.md`. Il registro dei file congelati non si modifica.
 
 ### D-10 · OC-SVM, Isolation Forest, VAE — APPROVATA · 2026-11-09
 - **Decisione:** restano nel registro dei modelli e nei test; sono esclusi dai run ufficiali e dal tuning.
@@ -2123,6 +2132,9 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   Verificato su dati sintetici in `tests/test_f10_resume_official.py`. Un codice 1 della CLI si prosegue solo con un
   riepilogo valido e almeno un fit fallito; altrimenti è un crash e la catena si ferma (nota di chiusura del passo 9,
   sezione F10 di `piano_operativo.md`).
+- **Nota (2026-12-17, F11, il testo sopra resta invariato):** nessun fit `failed` (638 + 638 fit `complete`) e nessuna
+  ripresa (un solo lancio della catena, nessun `failed_before_<passo>.csv`): la regola sulla ripresa della nota del
+  2026-12-13 non si è applicata. Dettagli nella nota di chiusura di F11 in `piano_operativo.md`.
 
 ### D-42 · Livelli dei fattori per RQ1a e RQ1b — APPROVATA · 2026-12-09
 - **Testo della voce APERTA (storico, invariato):**

@@ -140,7 +140,7 @@ Sono realizzati, validati in `legacy2` con M1 e misurati con il protocollo canon
 - lo stadio di statistica e report.
 
 F9 (tuning) è chiusa il 2026-12-01: configurazioni selezionate in `configs/tuning/selected.yaml`, nota di chiusura nella
-sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). Restano F11 (run ufficiali) e F12 (pulizia). Le griglie
+sezione F9 di `piano_operativo.md` (deviazioni e difetti noti). F10 e F11 sono chiuse; resta F12 (pulizia). Le griglie
 di F9 stanno in `configs/tuning/grid.yaml`, fuori dal loader: mai in
 `configs/models/`, che si unisce a ogni esperimento (D-41).
 
@@ -160,14 +160,26 @@ sezione F10 di `piano_operativo.md`); la prova generale su 2 macchine dev (8f, s
 
 **Passo 9 di F10** (congelamento, chiuso il 2026-12-13; nota del 2026-12-13 su D-09): registro dei file congelati
 completo dal commit di 9e (`eb652e2`): config dei due esperimenti, piano di analisi, piano statistico e impronta del
-codice (albero `HEAD:src` e i file di `frozen.CODE_FILES`). Prossima fase: F11, con `scripts/f11_chain.ps1` (lancio,
-ripresa e condizioni nella nota del 2026-12-13 nella sezione F11 di `piano_operativo.md`).
+codice (albero `HEAD:src` e i file di `frozen.CODE_FILES`).
+
+**F11 è chiusa il 2026-12-17** (nota di chiusura nella sezione F11 di `piano_operativo.md`; note del 2026-12-17 su D-09
+e D-44): catena `scripts/f11_chain.ps1` dal 2026-12-13 al 2026-12-14, `stats` e `report` il 2026-12-17, tutti al commit
+`7395cf8`, albero pulito, nessun fit fallito, nessuna ripresa. Store `store_official/`: analisi `4f0321e440bf`
+(`official`) e `e08935dfa84a` (`official_tau0`), statistiche `095439e92058`; report in `reports_local/f11/report`
+(escluso da git). Registro dei run: `store_official/registry.csv`. Prossima fase: F12.
 
 **Regola dopo F10 (decisione dell'utente del 2026-12-13):**
-- **durante F11**, dal lancio della catena fino alla fine di `stats` e `report`: nessun commit nel repository (tutti i
-  run ufficiali allo stesso commit);
-- **dopo F11**: non si modificano i file registrati, `configs/base.yaml`, `configs/models/` e i file dell'impronta; altri
-  file di `configs/` e di `scripts/` solo con una decisione dichiarata.
+- **durante F11** (conclusa il 2026-12-17), dal lancio della catena fino alla fine di `stats` e `report`: nessun commit
+  nel repository (tutti i run ufficiali allo stesso commit);
+- **dopo F11 (in vigore dal 2026-12-17)**: non si modificano i file registrati, `configs/base.yaml`, `configs/models/` e
+  i file dell'impronta; altri file di `configs/` e di `scripts/` solo con una decisione dichiarata.
+
+**Impronta congelata fino alla consegna della tesi (decisione dell'utente del 2026-12-17, nota in F12 di
+`piano_operativo.md`):** `src/` e gli altri file dell'impronta non si modificano fino alla consegna. Una modifica fa
+rifiutare ogni stadio official (`frozen.verify`, chiamato all'avvio di `fit`, `analyze` e `stats`) e fa fallire
+`tests/test_f10_frozen.py::test_real_registry_is_complete_and_verify_passes`, che verifica il repository reale. I
+debiti di F12 che toccano `src/` (tra cui `src/data/dataset.py`) restano registrati e rimandati a dopo la consegna;
+prima della consegna F12 riguarda solo file fuori dall'impronta, con un suo piano da approvare.
 
 **`kind: official` (passo 6 di F10, chiuso il 2026-12-04; note del 2026-12-04 su D-08, D-09, D-69, D-70, D-72, D-73).**
 `fit`, `analyze` e `stats` lo accettano **solo** con il registro dei file congelati `complete: true` e verificato
