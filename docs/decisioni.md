@@ -2295,6 +2295,19 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   «circa 1,9 h per esperimento, da verificare» è aggiornata dalla prova generale 8f (2 macchine dev, piani reali, solo
   tempi) a **2,1–2,7 h per esperimento** (stimatore a rapporto fit × punti; nota del passo 8f in `piano_operativo.md`).
   Totale stimato di F11 per i due esperimenti (fit, `analyze`, `stats`): 33,7–40,8 h senza margine.
+- **Nota di rimando (2026-12-22, il testo sopra resta invariato; decisione dell'utente): che cosa si era visto delle 22
+  macchine di valutazione.** La frase «è stata vista solo la lunghezza delle serie» va letta così. Nella nuova
+  pipeline, prima del congelamento (F10, passo 9e, 2026-12-13):
+  - nessuna metrica calcolata e nessuna scelta basata sulle etichette delle macchine di valutazione;
+  - etichette: lette solo dai controlli di integrità del manifest (una dimensione, stessa lunghezza del test, valori in
+    {0, 1}), con `tests/test_manifest_real.py`, il 2026-11-10 (nota su D-61) e il 2026-11-19 (`docs/m1_parita.md`, B2).
+    L'esito è solo superato o fallito: nessuna prevalenza e nessun conteggio di eventi;
+  - hash dei file, etichette comprese (D-61), senza interpretarne i valori: 2026-11-10, 2026-11-19 e 2026-12-12 (F10,
+    passo 9b);
+  - train e test: lunghezze, minimi e massimi dei sensori (D-26) e controlli di integrità del manifest (numero di
+    sensori, valori finiti e in [0, 1]).
+
+  Resta fermo che le 28 macchine erano già state analizzate con la pipeline storica (D-45).
 
 ### D-78 · Parametri residui del piano statistico ufficiale — APPROVATA · 2026-12-09
 - **Problema:** il piano statistico ufficiale (`configs/stats/official.yaml`, D-73 P5) richiede parametri che nessuna
@@ -2371,6 +2384,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
   revisione di 8a).
 - **Collegamenti:** D-07, D-12, D-25, D-30, D-36, D-42, D-43, D-44, D-73, D-76.
 - **Documenti:** piano F10 (passo 8, nota del 2026-12-09); `CLAUDE.md` §3.4.
+- **Nota di rimando (2026-12-22, il testo sopra resta invariato; decisione dell'utente): notazione nella tesi.** Nella
+  tesi il pavimento dello scaler (`min_range`, D-40, D-65) si scrive **r_min** e il τ-b di Kendall si scrive **τ_b**.
+  Sostituisce, per la sola tesi, il punto «Notazione» sopra (τ per `min_range`, r_K per il τ-b di Kendall). Motivo: con
+  r_min il simbolo τ non è più ambiguo. Codice, uscite e report non cambiano (r_K = τ_b).
 
 ---
 
