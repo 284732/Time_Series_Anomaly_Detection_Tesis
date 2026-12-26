@@ -2037,6 +2037,10 @@ Fonte di livello 1 della gerarchia dei documenti (vedi `CLAUDE.md` §3.2): per i
     avere `split_mode = split3`, altrimenti codice 2.
   - **Matrice 4 × 4:** 6 righe `descriptor_pair` (i < j), descrittive, fuori dal conteggio della molteplicità
     (12 = membri × descrittori).
+- **Nota (2026-12-26, il testo sopra resta invariato): rimando.** Avvertenza di lettura per RQ3, successiva ai run
+  ufficiali: Δ in AP normalizzata è la differenza tra le AP divisa per (1 − p), quindi la prevalenza entra nel calcolo
+  di Δ. Sulle 22 macchine di valutazione il fattore 1/(1 − p) va da 1,004 a 1,187. Nessuna modifica ad analisi, piano
+  o codice. Riportata nella tesi, sezione 6.6.
 
 ### D-44 · Regole di esclusione (fit fallito, macchina con un solo evento) — APPROVATA · 2026-12-02
 - **Testo della voce APERTA (storico, invariato):**
